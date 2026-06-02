@@ -255,6 +255,35 @@
     }], Object.assign(baseLayout(), { showlegend: false }), cfg);
   }
 
+  // ---------- all-7-models slope chart (in the Compare panel) ----------
+  var modelsChartDrawn = false;
+  function renderModelsChart() {
+    if (typeof Plotly === 'undefined' || !DATA.models) return;
+    if (!$('modelsChart')) return;
+    var years = [];
+    for (var y = 0; y < 30; y++) years.push(DATA.currentYear + y);
+    var warm = ['#ff8000', '#ffa64d', '#ffc285', '#ffd9b0'];   // models 1-4 (CAGR)
+    var cool = ['#38bdf8', '#7dd3fc', '#a5e0ff'];              // models 5-7 (Power Law)
+    var traces = [];
+    for (var m = 1; m <= 7; m++) {
+      var arr = DATA.models[String(m)];
+      if (!arr) continue;
+      traces.push({
+        x: years, y: arr.map(function (v) { return v * 100; }),
+        mode: 'lines', name: 'Model ' + m + (m === 6 ? ' (default)' : ''),
+        line: { color: m <= 4 ? warm[m - 1] : cool[m - 5], width: m === 6 ? 3.5 : 2,
+                dash: m <= 4 ? 'solid' : 'dot' }
+      });
+    }
+    var layout = Object.assign(baseLayout(), {
+      yaxis: Object.assign(baseLayout().yaxis, { title: 'CAGR (%)' }),
+      legend: { orientation: 'h', y: 1.16, x: 0, font: { size: 10 } },
+      margin: { l: 50, r: 20, t: 10, b: 34 }
+    });
+    Plotly.newPlot('modelsChart', traces, layout, { displayModeBar: false, responsive: true });
+    modelsChartDrawn = true;
+  }
+
   // ---------- main calc ----------
   function runCalculation() {
     if (!validate()) return false;
@@ -328,6 +357,7 @@
     document.body.classList.toggle('light', theme === 'light');
     $('themeIcon').innerHTML = theme === 'light' ? '&#9728;' : '&#9789;';
     if (lastResult) renderCharts(lastResult.result.rows);
+    if (modelsChartDrawn) renderModelsChart();
   }
 
   // ---------- toast ----------
@@ -416,6 +446,9 @@
         .catch(function () { toast('Copy this page URL to share.'); });
     });
     $('downloadBtn').addEventListener('click', function () { downloadOffline(this); });
+    // draw the all-models slope chart the first time the Compare panel is opened
+    var cmp = $('comparePanel');
+    if (cmp) cmp.addEventListener('toggle', function () { if (cmp.open) renderModelsChart(); });
     $('themeBtn').addEventListener('click', function () {
       var next = document.body.classList.contains('light') ? 'dark' : 'light';
       localStorage.setItem('bfc-theme', next); applyTheme(next);

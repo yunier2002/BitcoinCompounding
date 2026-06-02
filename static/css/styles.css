@@ -406,6 +406,7 @@ details.panel-details summary .sub { font-weight: 400; color: var(--muted); font
 .details-body p, .details-body li { font-size: 0.84rem; color: var(--muted); line-height: 1.55; }
 .details-body p strong, .details-body li strong { color: var(--text); }
 
+.models-chart { width: 100%; height: 300px; margin: 6px 0 16px; }
 .compare-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
 .compare-table th, .compare-table td {
   padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap;

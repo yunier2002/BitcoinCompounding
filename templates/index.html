@@ -265,10 +265,11 @@
     </div>
 
     <!-- Compare all models -->
-    <details class="panel-details">
-      <summary>Compare all models <span class="sub">— full year-by-year CAGR for all 7 models</span></summary>
+    <details class="panel-details" id="comparePanel">
+      <summary>Compare all models <span class="sub">— see how each model's CAGR slope differs</span></summary>
       <div class="details-body">
-        <p>Models <strong class="cat-cagr">1&ndash;4</strong> are CAGR-based (most aggressive &rarr; most conservative); models <strong class="cat-pl">5&ndash;7</strong> are Power-Law-based.</p>
+        <p>Models <strong class="cat-cagr">1&ndash;4</strong> are CAGR-based (warm lines); models <strong class="cat-pl">5&ndash;7</strong> are Power-Law-based (cool lines). Some start with a higher growth rate but decay faster, while others start lower and decay more gently — the chart makes those slope differences easy to see.</p>
+        <div id="modelsChart" class="models-chart"></div>
         <div class="compare-scroll">
           <table class="compare-table">
             <thead>
