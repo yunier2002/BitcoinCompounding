@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bitcoin FIRE Calculator</title>
+<link rel="icon" href="../static/favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root {
+    --bg: #020817;
+    --surface: #0b1424;
+    --surface-2: #0f1c30;
+    --border: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #ff8000;
+    --accent-hover: #b35900;
+    --success: #4ade80;
+    --warning: #ffb84d;
+    --danger: #f87171;
+    --danger-bg: rgba(248, 113, 113, 0.10);
+
+    --radius-sm: 8px;
+    --radius: 12px;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+    --shadow-md: 0 6px 18px rgba(0,0,0,0.35);
+    --shadow-lg: 0 14px 40px rgba(0,0,0,0.45);
+    --transition: 160ms ease;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(255,128,0,0.08), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: var(--accent-hover); }
+
+  /* ===== Header bar ===== */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 24px;
+    background: rgba(2, 8, 23, 0.85);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar img.logo {
+    width: 34px;
+    height: 34px;
+    display: block;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 6px rgba(255,128,0,0.35));
+  }
+  .topbar .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+  .topbar h1 {
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .topbar h1 .accent { color: var(--accent); }
+  .topbar .tagline { font-size: 0.72rem; color: var(--muted); font-weight: 500; }
+  .topbar .spacer { flex: 1; }
+  .topbar .pill {
+    font-size: 0.72rem;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+
+  /* ===== Layout ===== */
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+    align-items: start;
+  }
+
+  /* ===== Cards ===== */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* ===== Input panel ===== */
+  .panel {
+    position: sticky;
+    top: 88px;
+    padding: 22px;
+  }
+  .panel h2 {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel .panel-sub {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin: 0 0 18px;
+  }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 7px;
+  }
+
+  .tip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-weight: 700;
+    cursor: help;
+    position: relative;
+  }
+  .tip:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 190px;
+    background: #000;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.35;
+    z-index: 20;
+    box-shadow: var(--shadow-md);
+  }
+
+  input[type="number"], select {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    transition: border-color var(--transition), box-shadow var(--transition);
+    appearance: none;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2394a3b8' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+    cursor: pointer;
+  }
+  input[type="number"]:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(255,128,0,0.18);
+  }
+  input::placeholder { color: #5b6b82; }
+
+  .input-suffix { position: relative; }
+  .input-suffix .suffix {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    pointer-events: none;
+  }
+  .input-suffix input { padding-right: 38px; }
+
+  /* Segmented control */
+  .segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 4px;
+  }
+  .segmented button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 8px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all var(--transition);
+  }
+  .segmented button:hover { color: var(--text); }
+  .segmented button.active {
+    background: var(--accent);
+    color: #1a0d00;
+    box-shadow: var(--shadow-sm);
+  }
+  .segmented button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .btn-calc {
+    width: 100%;
+    margin-top: 6px;
+    background: var(--accent);
+    color: #1a0d00;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 13px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all var(--transition);
+    box-shadow: 0 4px 14px rgba(255,128,0,0.3);
+  }
+  .btn-calc:hover { background: var(--accent-hover); color: #fff; transform: translateY(-1px); }
+  .btn-calc:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  /* ===== Results ===== */
+  .results { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+  .summary-line {
+    background: linear-gradient(135deg, rgba(255,128,0,0.12), rgba(255,128,0,0.02));
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+  .summary-line strong { color: var(--accent); font-weight: 700; }
+
+  /* KPI cards */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--transition), box-shadow var(--transition);
+  }
+  .kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .kpi .kpi-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+  }
+  .kpi .kpi-value {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .kpi .kpi-meta { font-size: 0.74rem; color: var(--muted); margin-top: 5px; }
+  .kpi.accent .kpi-value { color: var(--accent); }
+  .kpi.success .kpi-value { color: var(--success); }
+
+  /* Section header */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+  .section-head h3 { font-size: 1rem; font-weight: 700; margin: 0; }
+  .section-head .hint { font-size: 0.76rem; color: var(--muted); }
+
+  .btn-secondary {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all var(--transition);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-secondary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Table */
+  .table-card { padding: 20px; }
+  .table-scroll { overflow-x: auto; margin-top: 14px; border-radius: var(--radius-sm); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 820px; }
+  thead th {
+    text-align: right;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 700;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+  }
+  thead th:first-child, tbody td:first-child { text-align: left; }
+  tbody td {
+    text-align: right;
+    padding: 11px 12px;
+    border-bottom: 1px solid rgba(30,41,59,0.6);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  tbody tr { transition: background var(--transition); }
+  tbody tr:hover { background: var(--surface-2); }
+  tbody td:first-child { font-weight: 700; }
+  .pos { color: var(--success); }
+  .neg { color: var(--danger); }
+  tr.depleted td {
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-weight: 600;
+  }
+  tr.depleted td:first-child::before { content: "\26A0  "; }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(248,113,113,0.18);
+    color: var(--danger);
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  /* Charts */
+  .charts { display: flex; flex-direction: column; gap: 20px; }
+  .chart-card { padding: 18px; }
+  .chart-card h3 { font-size: 0.95rem; font-weight: 700; margin: 0 0 4px; }
+  .chart-card .hint { font-size: 0.76rem; color: var(--muted); margin: 0 0 8px; }
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .chart-main { width: 100%; height: 340px; }
+  .chart-small { width: 100%; height: 240px; }
+
+  /* Reference / details */
+  details.reference {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0;
+    overflow: hidden;
+  }
+  details.reference summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 16px 20px;
+    font-weight: 700;
+    font-size: 0.92rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    user-select: none;
+  }
+  details.reference summary::-webkit-details-marker { display: none; }
+  details.reference summary::before {
+    content: "\25B6";
+    color: var(--accent);
+    font-size: 0.7rem;
+    transition: transform var(--transition);
+  }
+  details.reference[open] summary::before { transform: rotate(90deg); }
+  details.reference summary .sub { font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+  .reference-body { padding: 0 20px 20px; }
+  .reference-body table { min-width: 0; font-size: 0.8rem; }
+  .reference-body thead th, .reference-body tbody td { text-align: left; }
+  .reference-body tbody td:not(:first-child) { color: var(--muted); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 32px 24px 40px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    border-top: 1px solid var(--border);
+    margin-top: 16px;
+  }
+  footer .lightning {
+    display: inline-block;
+    margin-top: 8px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 999px;
+    color: var(--warning);
+    font-size: 0.78rem;
+  }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 768px) {
+    .layout {
+      grid-template-columns: 1fr;
+      padding: 16px;
+      gap: 18px;
+    }
+    .panel { position: static; top: auto; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid { grid-template-columns: 1fr; }
+    .topbar { padding: 12px 16px; }
+    .topbar .pill { display: none; }
+    .topbar h1 { font-size: 1.02rem; }
+  }
+  @media (max-width: 440px) {
+    .kpis { grid-template-columns: 1fr; }
+    .row-2 { grid-template-columns: 1fr; }
+    .topbar .tagline { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <img src="../static/favicon.png" alt="Bitcoin FIRE logo" class="logo" />
+  <div class="brand-text">
+    <h1>Bitcoin <span class="accent">FIRE</span> Calculator</h1>
+    <span class="tagline">Retirement withdrawal modeling for a Bitcoin stack</span>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill">Sample projection &middot; 5 BTC</span>
+</header>
+
+<main class="layout">
+
+  <!-- ===== Input panel ===== -->
+  <aside class="card panel">
+    <h2>Your inputs</h2>
+    <p class="panel-sub">Adjust assumptions and recalculate your plan.</p>
+
+    <div class="field">
+      <label for="stack">Bitcoin Stack (BTC)</label>
+      <div class="input-suffix">
+        <input type="number" id="stack" value="5" step="0.01" />
+        <span class="suffix">BTC</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="model">
+        Growth Model
+        <span class="tip" data-tip="Choose one of the 7 built-in CAGR decay models, or supply your own fixed/ranged CAGR.">?</span>
+      </label>
+      <select id="model">
+        <option>Model 1 — Conservative</option>
+        <option selected>Model 4 — Balanced</option>
+        <option>Model 7 — Aggressive</option>
+        <option>Model 2</option><option>Model 3</option>
+        <option>Model 5</option><option>Model 6</option>
+        <option>Fixed CAGR %</option>
+        <option>CAGR Range</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="startyear">Withdrawal Starting Year</label>
+      <select id="startyear">
+        <option selected>2026</option><option>2027</option>
+        <option>2028</option><option>2030</option><option>2035</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>
+        Fixed Withdrawal?
+        <span class="tip" data-tip="No = adaptive % schedule. Yes (%) = fixed percent each year. Yes ($) = fixed dollar amount each year.">?</span>
+      </label>
+      <div class="segmented" role="group" aria-label="Fixed withdrawal mode">
+        <button class="active" type="button">No</button>
+        <button type="button">Yes&nbsp;(%)</button>
+        <button type="button">Yes&nbsp;($)</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Withdrawal Model</label>
+      <div class="segmented" role="group" aria-label="Withdrawal model">
+        <button class="active" type="button">Default</button>
+        <button type="button">Custom</button>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="field">
+        <label for="tax">Taxes</label>
+        <div class="input-suffix">
+          <input type="number" id="tax" value="20" placeholder="0" />
+          <span class="suffix">%</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="infl">Inflation</label>
+        <div class="input-suffix">
+          <input type="number" id="infl" value="3" placeholder="0" />
+          <span class="suffix">%</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-calc" type="button">Calculate&nbsp;&rarr;</button>
+  </aside>
+
+  <!-- ===== Results ===== -->
+  <section class="results">
+
+    <p class="summary-line">
+      Starting with <strong>5 BTC</strong> and withdrawing from <strong>2026</strong>,
+      you can take <strong>~$72k</strong> in year one; the portfolio lasts through <strong>2055</strong>.
+    </p>
+
+    <div class="kpis">
+      <div class="kpi accent">
+        <div class="kpi-label">First-year withdrawal</div>
+        <div class="kpi-value">$72,168</div>
+        <div class="kpi-meta">in 2026</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Total withdrawn</div>
+        <div class="kpi-value">$21.8M</div>
+        <div class="kpi-meta">2026 – 2055, after tax</div>
+      </div>
+      <div class="kpi success">
+        <div class="kpi-label">Portfolio lasts through</div>
+        <div class="kpi-value">2055</div>
+        <div class="kpi-meta">29 years of runway</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Ending stack</div>
+        <div class="kpi-value">1.07 BTC</div>
+        <div class="kpi-meta">residual after final year</div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card table-card">
+      <div class="section-head">
+        <div>
+          <h3>Year-by-year projection</h3>
+          <span class="hint">Model 4 — Balanced &middot; 20% tax &middot; 3% inflation</span>
+        </div>
+        <button class="btn-secondary" type="button">
+          <span>&darr;</span> Export to CSV
+        </button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th><th>CAGR</th><th>Modeled Price</th><th>Withdrawal %</th>
+              <th>Portfolio Return</th><th>Withdrawal Amount</th>
+              <th>Remaining Principal</th><th>Remaining BTC</th><th>Total Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>2026</td><td>42%</td><td>$78,400</td><td>1.84%</td><td class="pos">+42.0%</td><td>$72,168</td><td>$385,832</td><td>4.908</td><td>$384,787</td></tr>
+            <tr><td>2027</td><td>38%</td><td>$108,192</td><td>1.96%</td><td class="pos">+38.0%</td><td>$81,540</td><td>$449,580</td><td>4.755</td><td>$514,440</td></tr>
+            <tr><td>2028</td><td>34%</td><td>$144,977</td><td>2.05%</td><td class="pos">+34.0%</td><td>$94,210</td><td>$594,210</td><td>4.605</td><td>$667,610</td></tr>
+            <tr><td>2030</td><td>27%</td><td>$233,500</td><td>2.31%</td><td class="pos">+27.0%</td><td>$118,940</td><td>$881,060</td><td>4.301</td><td>$1,004,283</td></tr>
+            <tr><td>2035</td><td>18%</td><td>$612,300</td><td>3.12%</td><td class="pos">+18.0%</td><td>$152,470</td><td>$1,693,530</td><td>3.488</td><td>$2,135,742</td></tr>
+            <tr><td>2040</td><td>12%</td><td>$1,142,800</td><td>4.08%</td><td class="pos">+12.0%</td><td>$176,320</td><td>$2,410,680</td><td>2.711</td><td>$3,098,031</td></tr>
+            <tr><td>2045</td><td>9%</td><td>$1,887,400</td><td>5.96%</td><td class="pos">+9.0%</td><td>$198,540</td><td>$2,950,460</td><td>1.842</td><td>$3,476,591</td></tr>
+            <tr><td>2050</td><td>7%</td><td>$2,742,900</td><td>9.41%</td><td class="pos">+7.0%</td><td>$203,110</td><td>$2,398,890</td><td>1.214</td><td>$3,329,481</td></tr>
+            <tr><td>2055</td><td>6%</td><td>$3,701,200</td><td>14.02%</td><td class="neg">+6.0%</td><td>$201,480</td><td>$612,520</td><td>1.072</td><td>$3,967,686</td></tr>
+            <tr class="depleted"><td>2056</td><td>6%</td><td>$3,923,300</td><td>—</td><td class="neg">+6.0%</td><td>$201,480</td><td>$0 <span class="badge">DEPLETED</span></td><td>0.000</td><td>$0</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts">
+      <div class="card chart-card">
+        <h3>Modeled Price vs Remaining BTC</h3>
+        <p class="hint">BTC price climbs while the stack is gradually spent down.</p>
+        <div id="chartMain" class="chart-main"></div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <h3>CAGR over years</h3>
+          <p class="hint">Growth decays toward maturity.</p>
+          <div id="chartCagr" class="chart-small"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Withdrawal % over years</h3>
+          <p class="hint">Draw rate rises as the stack shrinks.</p>
+          <div id="chartWd" class="chart-small"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reference -->
+    <details class="reference">
+      <summary>The 7 CAGR growth models <span class="sub">— reference assumptions for each model</span></summary>
+      <div class="reference-body table-scroll">
+        <table>
+          <thead>
+            <tr><th>Model</th><th>Profile</th><th>Start CAGR</th><th>Decay</th><th>Terminal CAGR</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Model 1</td><td>Very Conservative</td><td>28%</td><td>Fast</td><td>4%</td></tr>
+            <tr><td>Model 2</td><td>Conservative</td><td>32%</td><td>Fast</td><td>5%</td></tr>
+            <tr><td>Model 3</td><td>Moderate-Low</td><td>36%</td><td>Medium</td><td>5%</td></tr>
+            <tr><td>Model 4</td><td>Balanced</td><td>42%</td><td>Medium</td><td>6%</td></tr>
+            <tr><td>Model 5</td><td>Moderate-High</td><td>48%</td><td>Slow</td><td>7%</td></tr>
+            <tr><td>Model 6</td><td>Aggressive</td><td>55%</td><td>Slow</td><td>8%</td></tr>
+            <tr><td>Model 7</td><td>Very Aggressive</td><td>62%</td><td>Very Slow</td><td>9%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+  </section>
+</main>
+
+<footer>
+  <div>Copyright &copy; 2026 — With &#10084;&#65039; by <a href="#">@bitcoinhornet</a></div>
+  <div class="lightning">&#9889; bitcoinhornet@getalby.com</div>
+</footer>
+
+<script>
+  var BG = '#020817', FONT = '#f8fafc', GRID = '#1e293b', ORANGE = '#ff8000', BLUE = '#38bdf8';
+  var baseLayout = {
+    paper_bgcolor: BG,
+    plot_bgcolor: BG,
+    font: { color: FONT, family: 'Inter, sans-serif', size: 11 },
+    margin: { l: 56, r: 48, t: 10, b: 36 },
+    showlegend: true,
+    legend: { orientation: 'h', y: 1.12, x: 0, font: { size: 10 } },
+    xaxis: { gridcolor: GRID, zeroline: false, linecolor: GRID },
+    yaxis: { gridcolor: GRID, zeroline: false, linecolor: GRID }
+  };
+  var cfg = { displayModeBar: false, responsive: true };
+
+  var years = [2026,2027,2028,2030,2035,2040,2045,2050,2055];
+  var price = [78400,108192,144977,233500,612300,1142800,1887400,2742900,3701200];
+  var btc   = [4.908,4.755,4.605,4.301,3.488,2.711,1.842,1.214,1.072];
+
+  Plotly.newPlot('chartMain', [
+    {
+      x: years, y: price, name: 'Modeled Price ($)', mode: 'lines+markers',
+      line: { color: ORANGE, width: 3 }, marker: { size: 5 }, yaxis: 'y'
+    },
+    {
+      x: years, y: btc, name: 'Remaining BTC', mode: 'lines+markers',
+      line: { color: BLUE, width: 3 }, marker: { size: 5 }, yaxis: 'y2'
+    }
+  ], Object.assign({}, baseLayout, {
+    yaxis: Object.assign({}, baseLayout.yaxis, { title: 'Price ($)' }),
+    yaxis2: { overlaying: 'y', side: 'right', gridcolor: 'transparent',
+              title: 'BTC', color: BLUE, zeroline: false }
+  }), cfg);
+
+  Plotly.newPlot('chartCagr', [{
+    x: years, y: [42,38,34,27,18,12,9,7,6], mode: 'lines+markers',
+    line: { color: ORANGE, width: 2.5, shape: 'spline' }, marker: { size: 4 }, name: 'CAGR %'
+  }], Object.assign({}, baseLayout, { showlegend: false }), cfg);
+
+  Plotly.newPlot('chartWd', [{
+    x: years, y: [1.84,1.96,2.05,2.31,3.12,4.08,5.96,9.41,14.02], mode: 'lines+markers',
+    line: { color: '#ffb84d', width: 2.5, shape: 'spline' }, marker: { size: 4 }, name: 'Withdrawal %'
+  }], Object.assign({}, baseLayout, { showlegend: false }), cfg);
+
+  // Segmented control demo behaviour
+  document.querySelectorAll('.segmented').forEach(function (grp) {
+    grp.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        grp.querySelectorAll('button').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+      });
+    });
+  });
+</script>
+</body>
+</html>

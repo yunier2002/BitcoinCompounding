@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitcoin FIRE Calculator</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/png">
+    <!-- Include Plotly.js (pinned; 'latest' is frozen at the deprecated v1.58.5) -->
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <!-- Custom Fonts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css">
+    <!-- Include Bootstrap CSS (version matched to the JS bundle below) -->
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <!-- CSS stlysheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <!-- jQuery for simple DOM manipulation -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <!-- Javascript Code -->
+    <script src="{{ url_for('static', filename='js/scripts.js') }}"></script>
+</head>
+<body>
+    <div class="container mt-5">
+        <h1 class="text-center" data-toggle="tooltip" title="Financial Independence - Retire Early" style="cursor:pointer;">
+            <a href="/" style="color: inherit; text-decoration: none;">Bitcoin FIRE Calculator</a>
+        </h1>
+        <br>
+        {% if errors %}
+        <div class="alert alert-danger" role="alert">
+            <strong>Please fix the following:</strong>
+            <ul class="mb-0">
+                {% for error in errors %}
+                <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        <div class="row align-items-start">
+            <!-- Input form column -->
+            <div class="col-md-3 d-flex flex-column justify-content-start align-items-center">
+              <!-- Logo Image -->
+              <div class="text-center" style="width: 100%;">
+                <a href="/">
+                  <img class="logo" src="{{ url_for('static', filename='favicon.png') }}" alt="Logo">
+                </a>
+              </div>
+
+              <form action="/" method="post">
+                <div class="form-group">
+                  <label for="bitcoin_stack">Bitcoin Stack (BTC):</label>
+                  <input type="number" class="form-control narrow-form-control" id="bitcoin_stack" name="bitcoin_stack" step="any" min="0.001" required value="{{ form_data.bitcoin_stack }}">
+                </div>
+                <div class="form-group">
+                  <label for="model_number">Select Model #:</label>
+                  <select name="model_number" id="model_number" class="form-control narrow-form-control" required>
+                    {% for i in range(1, 8) %}
+                    <option value="{{ i }}" {% if form_data.model_number == "" ~ i %}selected{% endif %}>{{ i }}</option>
+                    {% endfor %}
+                    <option value="model_fixed" {% if form_data.model_number == 'model_fixed' %}selected{% endif %}>Fixed CAGR %</option>
+                    <option value="model_range" {% if form_data.model_number == 'model_range' %}selected{% endif %}>CAGR Range</option>
+                  </select>
+                </div>
+                <div class="form-group" id="custom_model_fixed_container" style="{{ 'display: none;' if form_data.fixed_withdrawal == 'no' }}">
+                  <label for="custom_model_fixed">Fixed CAGR %:</label>
+                  <input type="text" class="form-control narrow-form-control" id="custom_model_fixed" name="custom_model_fixed" step="any" min="0.001" value="{{ form_data.custom_model_fixed }}">
+                </div>
+                <div id="custom_model_range_options" class="form-row" style="display: none;">
+                    <div class="col-sm-6 form-group">
+                      <label for="max_custom_model_range">Max %:</label>
+                      <input type="text" class="form-control narrow-form-control" id="max_custom_model_range" name="max_custom_model_range" step="any" min="1" placeholder="Max" value="{{ form_data.max_custom_model_range }}">
+                    </div>
+                    <div class="col-sm-6 form-group">
+                      <label for="min_custom_model_range">Min %:</label>
+                      <input type="text" class="form-control narrow-form-control" id="min_custom_model_range" name="min_custom_model_range" step="any" min="0.1" placeholder="Min" value="{{ form_data.min_custom_model_range }}">
+                    </div>
+                </div>
+                <div class="form-group">
+                  <label for="withdrawal_starting_year">Withdrawal Starting Year:</label>
+                  <select name="withdrawal_starting_year" id="withdrawal_starting_year" class="form-control narrow-form-control" required>
+                    {% for year in range(current_year, current_year + 30) %}
+                    <option value="{{ year }}" {% if form_data.withdrawal_starting_year == "" ~ year %}selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="fixed_withdrawal">Fixed Withdrawal?</label>
+                  <select name="fixed_withdrawal" id="fixed_withdrawal" class="form-control narrow-form-control" required>
+                    <option value="no" {% if form_data.fixed_withdrawal == 'no' %}selected{% endif %}>No</option>
+                    <option value="yes (%)" {% if form_data.fixed_withdrawal == 'yes (%)' %}selected{% endif %}>Yes (%)</option>
+                      <option value="yes ($)" {% if form_data.fixed_withdrawal == 'yes ($)' %}selected{% endif %}>Yes ($)</option>
+                  </select>
+                </div>
+                <div class="form-group" id="withdrawal_percentage_container" style="{{ 'display: none;' if form_data.fixed_withdrawal == 'no' }}">
+                  <label for="withdrawal_percentage">Withdrawal Percentage:</label>
+                  <input type="text" class="form-control narrow-form-control" id="withdrawal_percentage" name="withdrawal_percentage" step="any" min="0.001" max="100" value="{{ form_data.withdrawal_percentage }}">
+                </div>
+                <div class="form-group" id="withdrawal_usd_container" style="{{ 'display: none;' if form_data.fixed_withdrawal == 'no' }}">
+                  <label for="withdrawal_usd">Withdrawal Amount ($):</label>
+                  <input type="text" class="form-control narrow-form-control" id="withdrawal_usd" name="withdrawal_usd" step="any" min="1" value="{{ form_data.withdrawal_usd }}">
+                </div>
+                <div class="form-group" id="withdrawal_model_container">
+                  <label for="withdrawal_model" data-toggle="tooltip" title="Default: Decreasing slope from 10%->3% for first 20 years - Custom: Set your own max/min % for model" class="align-middle">Withdrawal Model <i class="fas fa-info-circle"></i>:</label>
+                  <select name="withdrawal_model" id="withdrawal_model" class="form-control narrow-form-control" required>
+                    <option value="default" {% if form_data.withdrawal_model == 'default' %}selected{% endif %}>Default</option>
+                    <option value="custom" {% if form_data.withdrawal_model == 'custom' %}selected{% endif %}>Custom</option>
+                  </select>
+                </div>
+                <div id="custom_withdrawal_options" class="form-row" style="display: none;">
+                <div class="col-sm-6 form-group">
+                  <label for="max_withdrawal">Max %:</label>
+                  <input type="text" class="form-control narrow-form-control" id="max_withdrawal" name="max_withdrawal" step="any" min="1" placeholder="Max" value="{{ form_data.max_withdrawal }}">
+                </div>
+                <div class="col-sm-6 form-group">
+                  <label for="min_withdrawal">Min %:</label>
+                  <input type="text" class="form-control narrow-form-control" id="min_withdrawal" name="min_withdrawal" step="any" min="0.1" placeholder="Min" value="{{ form_data.min_withdrawal }}">
+                </div>
+                </div>
+                <div class="form-group">
+                  <label for="taxes" data-toggle="tooltip" title="Will decrease withdrawal amount by this percentage, leave blank for no taxes" class="align-middle">Taxes Percentage <i class="fas fa-info-circle"></i>:</label>
+                  <input type="text" class="form-control narrow-form-control" id="taxes" name="taxes" step="any" min="1" max="99" value="{{ form_data.taxes }}">
+                </div>
+                <div class="form-group">
+                  <label for="inflation" data-toggle="tooltip" title="Optional: adds a 'Today's $' column and adjusts the summary for inflation. Leave blank to ignore." class="align-middle">Inflation Percentage <i class="fas fa-info-circle"></i>:</label>
+                  <input type="text" class="form-control narrow-form-control" id="inflation" name="inflation" step="any" min="0" max="50" value="{{ form_data.inflation }}">
+                </div>
+                <br>
+                <button type="submit" class="btn btn-primary">Calculate</button>
+              </form>
+            </div>
+
+            <div class="col-md-9">
+                <!-- Link to trigger modal -->
+                <div class="flex-container">
+                    <p style="margin-left: auto; text-align: right;">
+                        <a href="#" data-toggle="modal" data-target="#modelsExplanationModal">
+                            Models Detailed Explanations
+                        </a>
+                    </p>
+                </div>
+
+                <!-- Modal -->
+                <div class="modal fade" id="modelsExplanationModal" tabindex="-1" role="dialog" aria-labelledby="modelsExplanationModalLabel" aria-hidden="true">
+                    <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="modelsExplanationModalLabel">Models Detailed Explanations</h5>
+                                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                    <span aria-hidden="true">&times;</span>
+                                </button>
+                            </div>
+                            <div class="modal-body">
+                                <p>These models are categorized into two groups:</p>
+                                <ul>
+                                    <li><strong>1st category (Models 1-4):</strong></li>
+                                    <ul>
+                                        <li>These are CAGR (Compound Annual Growth Rate) models that start from different initial percentages and decrease smoothly over 30 years,
+                                            ranging from the most aggressive (Model 1) to the least aggressive (Model 4).</li>
+                                        <li>Price calculations for these models begin with Bitcoin’s True Market Mean, currently at {{ true_market_mean_starting_price }}.
+                                            This true market mean can be seen as bitcoin's current fair value, as bitcoin spends half the time above and half the time below this mean.
+                                            We use this true market mean instead of the current Bitcoin price to reduce the impact of price volatility and produce more realistic results.
+                                            This approach also provides a good average of Bitcoin’s 4-year bull and bear cycles, which I've found works well for these models.</li>
+                                        <li>Better to use CAGR than yearly returns to smooth volatility in calculations, for example a 24% CAGR over 4 years is same as +100% for 3 years and -70% in 4th year.</li>
+                                    </ul>
+                                    <li><strong>2nd category (Models 5-7):</strong></li>
+                                    <ul>
+                                        <li>Based on the Power Law model, these models feature roughly similar CAGR percentages but with a slightly faster decreasing slope.</li>
+                                        <li>The starting CAGR percentages are higher than those in Models 1-4, but this does not necessarily mean they are more aggressive,
+                                            due to the Bitcoin prices at which they start.</li>
+                                        <li>Essentially, these three models have roughly the same upward slope (or decreasing CAGR %) but start at different Bitcoin prices,
+                                            from the most aggressive (Model 5) to the least aggressive (Model 7).</li>
+                                        <li>The starting Bitcoin prices for each model, determined at the end of the last year, are:</li>
+                                        <ul>
+                                            <li>Model 5: ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Middle"]) }}</li>
+                                            <li>Model 6: ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Median"]) }}</li>
+                                            <li>Model 7: ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Bottom"]) }}</li>
+                                        </ul>
+                                        <ul>The default Model 6 is a nice mix</ul>
+                                    </ul>
+                                </ul>
+                                <p>How the 2 categories compare?</p>
+                                <p>Both categories include models across the aggressive and conservative spectrum. However, the comparison between the two depends on
+                                   expectations regarding the pace of Bitcoin price appreciation. For example:</p>
+                                <ul>
+                                    <li>Models 1 and 5 are comparable and represent the most aggressive options. Model 1 starts slower, while Model 5 starts faster;
+                                        however, both are similar in the middle stages, and Model 1 ends up much higher in later years.</li>
+                                    <li>Models 2 and 6 are also comparable; Model 2 starts slower while Model 6 starts faster, both peaking similarly in the middle
+                                        stages, with Model 2 ending higher as its CAGR remains on the higher side.</li>
+                                    <li>Models 4 and 7 are the most conservative, with differences in how quickly the price increases.</li>
+                                </ul>
+                                <p>The default Model 6, which utilizes a more conservative median line of the Power Law, offers a balanced mix. It presents
+                                   reasonable but not excessive prices in the initial years, when Bitcoin is still early in the adoption curve. Additionally, it
+                                   features a faster decrease with diminishing returns in later years, ensuring that the results remain conservative for retirement planning purposes.</p>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                <table class="table table-sm table-bordered text-center">
+                    <thead class="thead-light">
+                        <tr>
+                            <th class="align-middle fixed-width">Year</th>
+                            <th data-toggle="tooltip" title="Decreasing CAGR (Compounded Annual Growth Rate) Model - Better to use CAGR than yearly returns to smooth volatility in calculations, for example a 24% CAGR over 4 years is same as +100% for 3 years and -70% in 4th year" class="align-middle fixed-width">Model 1 <i class="fas fa-info-circle"></i></th>
+                            <th data-toggle="tooltip" title="Decreasing CAGR (Compounded Annual Growth Rate) Model" class="align-middle fixed-width">Model 2 <i class="fas fa-info-circle"></i></th>
+                            <th data-toggle="tooltip" title="Decreasing CAGR (Compounded Annual Growth Rate) Model" class="align-middle fixed-width">Model 3 <i class="fas fa-info-circle"></i></th>
+                            <th data-toggle="tooltip" title="Decreasing CAGR (Compounded Annual Growth Rate) Model" class="align-middle fixed-width">Model 4 <i class="fas fa-info-circle"></i></th>
+                            <th data-toggle="tooltip" title="Power Law - Linear regression line (Middle line in model, price spends half the time above it and below)" class="align-middle fixed-width">Model 5 <i class="fas fa-info-circle"></i></th>
+                            <th data-toggle="tooltip" title="Power Law - Median % from linear regression line and resistance/bottom lines, more conservative model" class="align-middle fixed-width">Model 6 <i class="fas fa-info-circle"></i></th>
+                            <th data-toggle="tooltip" title="Power Law - Resistance/bottom line, super conservative model" class="align-middle fixed-width">Model 7 <i class="fas fa-info-circle"></i></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for i in range(30) %}
+                        <tr>
+                            <td>{{ current_year + i }}</td>
+                            {% for model_number in range(1, 8) %}
+                            <td>{{ (models[model_number][i] * 100) | round(1) }}%</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+
+                <div class="flex-container">
+                    <div class="hover-container">
+                        <span class="hover-text">Historic CAGR</span>
+                        <div class="hover-image">
+                            <img src="/static/HistoricCAGR.png" alt="Historic CAGR" style="width:auto; height:auto;">
+                        </div>
+                    </div>
+                    <p style="margin-left: auto; text-align: right;">
+                        Power Law Model Example: <a href="https://charts.bitbo.io/long-term-power-law/" target="_blank">Power Law</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        {% if main_table_data %}
+        <br>
+        <h2 class="text-center">Results</h2>
+            {% if starting_principal_amount %}
+                <p class="text-center">
+                    {% if form_data.model_number|string in ['1', '2', '3', '4', 'model_fixed', 'model_range'] %}
+                        <span data-toggle="tooltip" title="Calculated from Bitcoin True Market Mean Price - ({{ starting_price }})" style="cursor:pointer;">Starting Principal Amount <i class="fas fa-info-circle"></i></span>
+                    {% elif form_data.model_number|string in ['5', '6', '7'] %}
+                        <span data-toggle="tooltip" title="Calculated from selected power law model price prediction for end of last year ({{ starting_price }})" style="cursor:pointer;">Starting Principal Amount <i class="fas fa-info-circle"></i></span>
+                    {% else %}
+                        <span data-toggle="tooltip" title="Please select a model number" style="cursor:pointer;">Starting Principal Amount <i class="fas fa-info-circle"></i></span>
+                    {% endif %}
+                    : <b>{{ starting_principal_amount }}</b>
+                </p>
+            {% endif %}
+
+            {% if summary %}
+            <div class="summary-card">
+                <p class="mb-2">
+                    Starting with <b>{{ summary.starting_btc }} BTC</b> and beginning withdrawals in
+                    <b>{{ summary.withdrawal_year }}</b>, your first-year withdrawal is
+                    <b>{{ summary.first_withdrawal }}</b>{% if summary.first_withdrawal_real %} (<b>{{ summary.first_withdrawal_real }}</b> in today's dollars){% endif %}.
+                </p>
+                <p class="mb-2">
+                    Over the full projection you withdraw a total of <b>{{ summary.total_withdrawn }}</b>{% if summary.total_withdrawn_real %} (<b>{{ summary.total_withdrawn_real }}</b> in today's dollars){% endif %}.
+                </p>
+                {% if summary.depletion_year %}
+                <p class="mb-0 summary-warning">
+                    ⚠️ Heads up: at this withdrawal rate your portfolio is depleted by <b>{{ summary.depletion_year }}</b>. Consider a lower withdrawal or a more conservative model.
+                </p>
+                {% else %}
+                <p class="mb-0 summary-ok">
+                    ✅ Your portfolio lasts through <b>{{ summary.final_year }}</b>, ending with <b>{{ summary.ending_principal }}</b> ({{ summary.ending_btc }} BTC).
+                </p>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered text-center" id="dataTable">
+                    <thead class="thead-light">
+                        <tr>
+                            <th scope="col">Year</th>
+                            <th scope="col" data-toggle="tooltip" title="Compounded Annual Growth Rate" class="align-middle">CAGR <i class="fas fa-info-circle"></i></th>
+                            <th scope="col" data-toggle="tooltip" title="Predicted price at end of year based on CAGR return percentage" class="align-middle">Modeled Price <i class="fas fa-info-circle"></i></th>
+                            <th scope="col">Withdrawal %</th>
+                            <th scope="col" data-toggle="tooltip" title="Portfolio yearly growth based on CAGR return percentage" class="align-middle">Portfolio Return <i class="fas fa-info-circle"></i></th>
+                            <th scope="col" data-toggle="tooltip" title="Withdrawal amount, after taxes if taxes percentage specified" class="align-middle">Withdrawal Amount <i class="fas fa-info-circle"></i></th>
+                            {% if summary and summary.inflation %}
+                            <th scope="col" data-toggle="tooltip" title="Withdrawal amount expressed in today's dollars after adjusting for inflation" class="align-middle">Withdrawal (Today's $) <i class="fas fa-info-circle"></i></th>
+                            {% endif %}
+                            <th scope="col" data-toggle="tooltip" title="Amount left after portfolio growth, withdrawal, and any taxes if any" class="align-middle">Remaining Principal <i class="fas fa-info-circle"></i></th>
+                            <th scope="col">Remaining BTC</th>
+                            <th scope="col" data-toggle="tooltip" title="Shown to compare what the total value would be without any withdrawals">Total Value <i class="fas fa-info-circle"></i></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in main_table_data %}
+                        <tr{% if row.depleted %} class="row-depleted"{% endif %}>
+                            <td>{{ row.year }}</td>
+                            <td>{{ row.cagr }}</td>
+                            <td>{{ row.modeled_price }}</td>
+                            <td>{{ row.withdrawal_percentage }}</td>
+                            <td>{{ row.portfolio_return }}</td>
+                            <td>{{ row.withdrawal_amount }}</td>
+                            {% if summary and summary.inflation %}
+                            <td>{{ row.withdrawal_real }}</td>
+                            {% endif %}
+                            <td>{{ row.remaining_principal }}</td>
+                            <td>{{ row.remaining_btc_stack }}</td>
+                            <td>{{ row.total_value }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="text-center">
+                    <button id="exportButton" class="btn btn-primary btn-sm">Export to CSV</button>
+                </div>
+
+            </div>
+        {% endif %}
+
+
+        {% if graphJSON_modeled_price_vs_btc %}
+        <div id="modeled_price_vs_remaining_btc_graph"></div>
+        <script>
+            var graphData = {{ graphJSON_modeled_price_vs_btc | safe }};
+            Plotly.newPlot('modeled_price_vs_remaining_btc_graph', graphData);
+        </script>
+        {% endif %}
+
+        {% if graphJSON_cagr and graphJSON_withdrawal_percentage %}
+        <div class="row">
+            <div class="col-md-6">
+                <div id="cagr_graph"></div>
+                <script>
+                    var graphDataCAGR = {{ graphJSON_cagr | safe }};
+                    Plotly.newPlot('cagr_graph', graphDataCAGR);
+                </script>
+            </div>
+            <div class="col-md-6">
+                <div id="withdrawal_percentage_graph"></div>
+                <script>
+                    var graphDataWithdrawalPercentage = {{ graphJSON_withdrawal_percentage | safe }};
+                    Plotly.newPlot('withdrawal_percentage_graph', graphDataWithdrawalPercentage);
+                </script>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <footer class="text-center mt-4">
+        <p>
+            Copyright © {{ current_year }} - With ❤️ by
+            <a href="https://twitter.com/bitcoinhornet" target="_blank">
+                <i class="fab fa-twitter"></i> @bitcoinhornet
+            </a>
+        </p>
+        <p>⚡ bitcoinhornet@getalby.com</p>
+    </footer>
+
+
+    <!-- Bootstrap Bundle JS for tooltip/modal (jQuery already loaded once in <head>) -->
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.bundle.min.js"></script>
+    <script type="text/javascript">
+        var graphJSON = {{ graphJSON|safe }};
+    </script>
+</body>
+</html>

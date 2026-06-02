@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bitcoin FIRE Calculator — Fintech Dashboard</title>
+<link rel="icon" href="../static/favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  /* ---------- DESIGN TOKENS ---------- */
+  body.theme-dark {
+    --bg: #020817;
+    --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(255,128,0,0.10), transparent 60%),
+               radial-gradient(900px 500px at 0% 0%, rgba(74,222,128,0.05), transparent 55%);
+    --card: #0b1424;
+    --card-2: #0e1a30;
+    --border: #1e293b;
+    --border-soft: #16223a;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #ff8000;
+    --accent-soft: rgba(255,128,0,0.14);
+    --green: #4ade80;
+    --green-soft: rgba(74,222,128,0.14);
+    --red: #f43f5e;
+    --red-soft: rgba(244,63,94,0.16);
+    --shadow: 0 8px 30px rgba(0,0,0,0.45);
+    --shadow-sm: 0 2px 10px rgba(0,0,0,0.35);
+    --control-bg: #0c1730;
+    --control-bg-hover: #122042;
+    --seg-bg: #0a1326;
+    --table-stripe: rgba(255,255,255,0.018);
+    --table-head: #0c1830;
+  }
+  body.theme-light {
+    --bg: #f7f8fb;
+    --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(255,128,0,0.10), transparent 60%),
+               radial-gradient(900px 500px at 0% 0%, rgba(255,128,0,0.04), transparent 55%);
+    --card: #ffffff;
+    --card-2: #fbfcfe;
+    --border: #e5e7eb;
+    --border-soft: #eef0f4;
+    --text: #0b1424;
+    --muted: #64748b;
+    --accent: #ff8000;
+    --accent-soft: rgba(255,128,0,0.12);
+    --green: #16a34a;
+    --green-soft: rgba(22,163,74,0.12);
+    --red: #e11d48;
+    --red-soft: rgba(225,29,72,0.10);
+    --shadow: 0 10px 30px rgba(15,23,42,0.08);
+    --shadow-sm: 0 2px 10px rgba(15,23,42,0.06);
+    --control-bg: #f1f3f8;
+    --control-bg-hover: #e9edf5;
+    --seg-bg: #eef1f6;
+    --table-stripe: rgba(15,23,42,0.015);
+    --table-head: #f4f6fa;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    background-image: var(--bg-grad);
+    background-attachment: fixed;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .3s ease, color .3s ease;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 0 22px 40px; }
+
+  /* ---------- APP BAR ---------- */
+  .appbar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px;
+    padding: 12px 22px;
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand img { width: 30px; height: 30px; display: block; filter: drop-shadow(0 0 10px rgba(255,128,0,.45)); }
+  .brand .word { font-weight: 800; font-size: 17px; letter-spacing: -0.3px; white-space: nowrap; }
+  .brand .word .fire { color: var(--accent); }
+  .appbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .toggle {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--control-bg); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 999px; cursor: pointer; color: var(--muted);
+    font-size: 12px; font-weight: 600; transition: all .2s ease;
+  }
+  .toggle:hover { background: var(--control-bg-hover); color: var(--text); }
+  .toggle .dot { width: 28px; height: 16px; border-radius: 999px; background: var(--border); position: relative; transition: background .2s; }
+  .toggle .dot::after { content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background: var(--accent); transition: transform .2s; }
+  body.theme-light .toggle .dot::after { transform: translateX(12px); }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: inherit; font-weight: 700; font-size: 13px;
+    border-radius: 10px; border: 1px solid var(--border);
+    padding: 9px 14px; cursor: pointer; color: var(--text);
+    background: var(--control-bg); transition: all .18s ease;
+  }
+  .btn:hover { background: var(--control-bg-hover); transform: translateY(-1px); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-accent {
+    border: none; color: #1a0e00;
+    background: linear-gradient(180deg, #ffa033, var(--accent));
+    box-shadow: 0 6px 18px rgba(255,128,0,.30);
+  }
+  .btn-accent:hover { box-shadow: 0 8px 22px rgba(255,128,0,.42); }
+
+  /* ---------- CONTROL BAR ---------- */
+  .controls-card {
+    margin-top: 18px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    padding: 14px 16px;
+  }
+  .controls-head { display: none; align-items: center; justify-content: space-between; }
+  .controls-head .ttl { font-weight: 700; font-size: 14px; }
+  .controls-row {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 16px;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .control {
+    height: 38px; padding: 0 11px; border-radius: 10px;
+    background: var(--control-bg); border: 1px solid var(--border);
+    color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600;
+    transition: all .16s ease; min-width: 92px;
+  }
+  select.control { cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+  .control:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .control:hover { background: var(--control-bg-hover); }
+
+  .seg { display: inline-flex; background: var(--seg-bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; height: 38px; }
+  .seg button {
+    border: none; background: transparent; color: var(--muted);
+    font-family: inherit; font-weight: 700; font-size: 12px; padding: 0 11px;
+    border-radius: 7px; cursor: pointer; transition: all .15s ease; white-space: nowrap;
+  }
+  .seg button.active { background: var(--accent); color: #1a0e00; box-shadow: var(--shadow-sm); }
+  .seg button:not(.active):hover { color: var(--text); }
+
+  .field.calc { margin-left: auto; }
+  .field.calc .btn-accent { height: 38px; padding: 0 22px; font-size: 14px; }
+
+  /* ---------- KPI HERO ---------- */
+  .summary {
+    margin: 20px 2px 14px; font-size: 14px; color: var(--muted); line-height: 1.5;
+  }
+  .summary b { color: var(--text); font-weight: 700; }
+  .summary .pill { color: var(--accent); font-weight: 800; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .kpi {
+    position: relative; overflow: hidden;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 18px 16px; box-shadow: var(--shadow-sm);
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  .kpi:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+  .kpi::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background: var(--accent); opacity:.85; }
+  .kpi .klabel { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+  .kpi .kval { font-size: 30px; font-weight: 800; letter-spacing: -1px; margin: 9px 0 6px; line-height: 1; }
+  .kpi .ksub { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .tag { display:inline-flex; align-items:center; gap:4px; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .tag.up { color: var(--green); background: var(--green-soft); }
+  .tag.down { color: var(--red); background: var(--red-soft); }
+  .tag.neutral { color: var(--accent); background: var(--accent-soft); }
+  .kpi .ksub .muted { color: var(--muted); font-weight: 600; }
+
+  /* ---------- RESULTS REGION ---------- */
+  .results { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; margin-top: 18px; align-items: start; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .panel-head .ttl { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
+  .panel-head .sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .chip { font-size: 11px; font-weight: 800; color: var(--accent); background: var(--accent-soft); padding: 4px 9px; border-radius: 999px; }
+
+  .charts-col { display: flex; flex-direction: column; gap: 16px; }
+  .chart { width: 100%; height: 270px; padding: 6px 8px 8px; }
+
+  /* ---------- TABLE ---------- */
+  .table-scroll { max-height: 560px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: var(--table-head); color: var(--muted);
+    text-align: right; font-weight: 700; font-size: 11px; letter-spacing: .03em; text-transform: uppercase;
+    padding: 11px 12px; white-space: nowrap; border-bottom: 1px solid var(--border);
+  }
+  thead th:first-child, tbody td:first-child { text-align: left; }
+  tbody td { padding: 10px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+  tbody tr:nth-child(even) { background: var(--table-stripe); }
+  tbody tr:hover { background: var(--accent-soft); }
+  td.year { font-weight: 800; }
+  td.pos { color: var(--green); }
+  td.neg { color: var(--red); }
+  td.accent { color: var(--accent); }
+  tr.depleted { background: var(--red-soft) !important; }
+  tr.depleted td { color: var(--red); font-weight: 800; }
+  tr.depleted td:first-child::before { content: '⚠ '; }
+
+  /* ---------- FOOTER ---------- */
+  footer { margin-top: 30px; padding: 22px 2px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.9; border-top: 1px solid var(--border); }
+  footer a { color: var(--accent); text-decoration: none; font-weight: 700; }
+  footer a:hover { text-decoration: underline; }
+
+  /* ---------- RESPONSIVE ---------- */
+  .mobile-only { display: none; }
+  @media (max-width: 1080px) {
+    .results { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .wrap { padding: 0 14px 30px; }
+    .appbar { padding: 10px 14px; }
+    .brand .word { font-size: 15px; }
+    .controls-head { display: flex; }
+    .mobile-only { display: inline-flex; }
+    .controls-row { display: none; flex-direction: column; align-items: stretch; margin-top: 14px; }
+    .controls-row.open { display: flex; }
+    .field { width: 100%; }
+    .control, .seg, .field.calc .btn-accent { width: 100%; }
+    .seg { justify-content: stretch; } .seg button { flex: 1; }
+    .field.calc { margin-left: 0; }
+  }
+  @media (max-width: 480px) {
+    .kpis { grid-template-columns: 1fr; }
+    .kpi .kval { font-size: 26px; }
+    .appbar-right .btn span.lbl { display: none; }
+  }
+</style>
+</head>
+<body class="theme-dark">
+
+  <!-- APP BAR -->
+  <header class="appbar">
+    <div class="brand">
+      <img src="../static/favicon.png" alt="Bitcoin FIRE logo" />
+      <span class="word">Bitcoin <span class="fire">FIRE</span> Calculator</span>
+    </div>
+    <div class="appbar-right">
+      <button class="toggle" id="themeToggle" aria-label="Toggle theme">
+        <span id="themeLabel">Dark</span>
+        <span class="dot"></span>
+      </button>
+      <button class="btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg><span class="lbl">Export</span></button>
+    </div>
+  </header>
+
+  <div class="wrap">
+
+    <!-- CONTROL BAR -->
+    <section class="controls-card">
+      <div class="controls-head">
+        <span class="ttl">Inputs &amp; Assumptions</span>
+        <button class="btn mobile-only" id="filtersToggle">Filters</button>
+      </div>
+      <div class="controls-row" id="controlsRow">
+        <div class="field">
+          <label for="stack">Bitcoin Stack (BTC)</label>
+          <input class="control" id="stack" type="text" value="5.00" />
+        </div>
+        <div class="field">
+          <label for="model">Model #</label>
+          <select class="control" id="model">
+            <option>1</option><option>2</option><option selected>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option>
+            <option>Fixed CAGR %</option><option>CAGR Range</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="startyear">Withdrawal Start</label>
+          <select class="control" id="startyear"><option selected>2026</option><option>2027</option><option>2028</option><option>2030</option></select>
+        </div>
+        <div class="field">
+          <label>Fixed Withdrawal?</label>
+          <div class="seg" data-group="fixed">
+            <button class="active">No</button><button>Yes %</button><button>Yes $</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Withdrawal Model</label>
+          <div class="seg" data-group="wmodel">
+            <button class="active">Default</button><button>Custom</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="taxes">Taxes %</label>
+          <input class="control" id="taxes" type="text" value="20" style="min-width:78px" />
+        </div>
+        <div class="field">
+          <label for="infl">Inflation %</label>
+          <input class="control" id="infl" type="text" value="3.0" style="min-width:78px" />
+        </div>
+        <div class="field calc">
+          <label>&nbsp;</label>
+          <button class="btn btn-accent" id="calcBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l4 4L19 6"/></svg>Calculate</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUMMARY -->
+    <p class="summary">
+      With a <b>5.00 BTC</b> stack starting in <b>2026</b>, you could withdraw
+      <span class="pill">$72,168</span> in year one and draw a total of <b>$21.8M</b> —
+      your portfolio is projected to last <b>through 2055</b>, leaving <b>1.07 BTC</b> on the table.
+    </p>
+
+    <!-- KPI HERO -->
+    <section class="kpis">
+      <div class="kpi">
+        <div class="klabel">First-Year Withdrawal</div>
+        <div class="kval">$72,168</div>
+        <div class="ksub"><span class="tag neutral">net of tax</span><span class="muted">after 20% taxes</span></div>
+      </div>
+      <div class="kpi">
+        <div class="klabel">Total Withdrawn</div>
+        <div class="kval">$21.8M</div>
+        <div class="ksub"><span class="tag up">▲ 302×</span><span class="muted">over 30 years</span></div>
+      </div>
+      <div class="kpi">
+        <div class="klabel">Portfolio Lasts Until</div>
+        <div class="kval">2055</div>
+        <div class="ksub"><span class="tag up">▲ 29 yrs</span><span class="muted">of runway</span></div>
+      </div>
+      <div class="kpi">
+        <div class="klabel">Ending BTC Stack</div>
+        <div class="kval">1.07 BTC</div>
+        <div class="ksub"><span class="tag down">▼ 3.93</span><span class="muted">BTC spent</span></div>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="results">
+      <!-- CHARTS -->
+      <div class="charts-col">
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="ttl">Modeled Price vs Remaining BTC</div><div class="sub">Dual-axis projection</div></div>
+            <span class="chip">Model 3</span>
+          </div>
+          <div class="chart" id="chart1"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="ttl">Withdrawal % Over Years</div><div class="sub">Effective draw rate of remaining principal</div></div>
+            <span class="chip">Default</span>
+          </div>
+          <div class="chart" id="chart2"></div>
+        </div>
+      </div>
+
+      <!-- TABLE -->
+      <div class="panel">
+        <div class="panel-head">
+          <div><div class="ttl">Year-by-Year Projection</div><div class="sub">30-year withdrawal schedule</div></div>
+          <span class="chip">10 of 30 shown</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Year</th><th>CAGR</th><th>Modeled Price</th><th>Withdrawal %</th>
+                <th>Portfolio Return</th><th>Withdrawal Amt</th><th>Remaining Principal</th>
+                <th>Remaining BTC</th><th>Total Value</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+      <div>Copyright © 2026 — With ❤️ by <a href="#">@bitcoinhornet</a></div>
+      <div>⚡ <a href="mailto:bitcoinhornet@getalby.com">bitcoinhornet@getalby.com</a></div>
+    </footer>
+  </div>
+
+<script>
+  /* ---------- SAMPLE DATA ---------- */
+  const rows = [
+    // year, cagr, price, wpct, ret, wamt, principal, btc, total, depleted
+    {y:2026, c:"42%", p:78000,  w:"1.85%", r:"+42.0%", wa:72168,  pr:5346000,  btc:5.00, tv:5418168},
+    {y:2027, c:"38%", p:107640, w:"1.72%", r:"+38.0%", wa:74333,  pr:7280000,  btc:4.93, tv:7354333},
+    {y:2028, c:"34%", p:144238, w:"1.61%", r:"+34.0%", wa:76563,  pr:9542000,  btc:4.84, tv:9618563},
+    {y:2029, c:"30%", p:187509, w:"1.50%", r:"+30.0%", wa:78860,  pr:12110000, btc:4.73, tv:12188860},
+    {y:2032, c:"24%", p:368420, w:"1.28%", r:"+24.0%", wa:86120,  pr:21450000, btc:4.31, tv:21536120},
+    {y:2038, c:"16%", p:932110, w:"0.99%", r:"+16.0%", wa:108940, pr:43800000, btc:3.42, tv:43908940},
+    {y:2045, c:"11%", p:2140500,w:"0.78%", r:"+11.0%", wa:151200, pr:69200000, btc:2.41, tv:69351200},
+    {y:2052, c:"8%",  p:4180000,w:"0.61%", r:"+8.0%",  wa:198400, pr:41600000, btc:1.42, tv:41798400},
+    {y:2055, c:"6%",  p:5760000,w:"0.55%", r:"+6.0%",  wa:214900, pr:6160000,  btc:1.07, tv:6374900},
+    {y:2056, c:"6%",  p:6105600,w:"100%",  r:"+6.0%",  wa:6374900,pr:0,        btc:0.00, tv:0, depleted:true},
+  ];
+  const fmt$ = n => "$" + Math.round(n).toLocaleString();
+  const fmt$c = n => n >= 1e6 ? "$"+(n/1e6).toFixed(2)+"M" : fmt$(n);
+  const tbody = document.getElementById('tbody');
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.depleted) tr.className = 'depleted';
+    const retClass = r.r.startsWith('+') ? 'pos' : 'neg';
+    tr.innerHTML = `
+      <td class="year">${r.y}</td>
+      <td>${r.c}</td>
+      <td class="accent">${fmt$(r.p)}</td>
+      <td>${r.w}</td>
+      <td class="${r.depleted?'':retClass}">${r.r}</td>
+      <td>${fmt$(r.wa)}</td>
+      <td>${fmt$c(r.pr)}</td>
+      <td>${r.btc.toFixed(2)}</td>
+      <td>${fmt$c(r.tv)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  /* ---------- CHARTS ---------- */
+  const years = [2026,2028,2030,2034,2038,2042,2046,2050,2055];
+  const prices = [78000,144238,260000,560000,932110,1480000,2350000,3700000,5760000];
+  const btcLeft = [5.0,4.84,4.66,4.41,3.42,2.95,2.38,1.71,1.07];
+  const wyears = [2026,2028,2030,2034,2038,2042,2046,2050,2055];
+  const wpct = [1.85,1.61,1.50,1.38,0.99,0.82,0.78,0.66,0.55];
+
+  function themeColors() {
+    const dark = document.body.classList.contains('theme-dark');
+    return {
+      paper: 'rgba(0,0,0,0)',
+      plot: 'rgba(0,0,0,0)',
+      font: dark ? '#94a3b8' : '#64748b',
+      grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.07)',
+      accent: '#ff8000',
+      green: dark ? '#4ade80' : '#16a34a'
+    };
+  }
+  function baseLayout(tc, extra) {
+    return Object.assign({
+      paper_bgcolor: tc.paper, plot_bgcolor: tc.plot,
+      font: { family: 'Inter, sans-serif', color: tc.font, size: 11 },
+      margin: { l: 52, r: 52, t: 12, b: 34 },
+      showlegend: true,
+      legend: { orientation: 'h', y: 1.15, x: 0, font: { size: 11 } },
+      xaxis: { gridcolor: tc.grid, zeroline: false, tickfont: { size: 10 } },
+    }, extra || {});
+  }
+  const cfg = { displayModeBar: false, responsive: true };
+
+  function drawCharts() {
+    const tc = themeColors();
+    Plotly.react('chart1', [
+      { x: years, y: prices, name: 'Modeled Price', mode: 'lines', line: { color: tc.accent, width: 3, shape: 'spline' },
+        fill: 'tozeroy', fillcolor: 'rgba(255,128,0,0.10)', yaxis: 'y' },
+      { x: years, y: btcLeft, name: 'Remaining BTC', mode: 'lines+markers', line: { color: tc.green, width: 2.5 },
+        marker: { size: 5 }, yaxis: 'y2' }
+    ], baseLayout(tc, {
+      yaxis: { gridcolor: tc.grid, zeroline: false, tickprefix: '$', tickformat: '.2s', tickfont: { size: 10 } },
+      yaxis2: { overlaying: 'y', side: 'right', gridcolor: 'rgba(0,0,0,0)', ticksuffix: ' ₿', tickfont: { size: 10, color: tc.green } }
+    }), cfg);
+
+    Plotly.react('chart2', [
+      { x: wyears, y: wpct, name: 'Withdrawal %', mode: 'lines', line: { color: tc.accent, width: 3, shape: 'spline' },
+        fill: 'tozeroy', fillcolor: 'rgba(255,128,0,0.14)' }
+    ], baseLayout(tc, {
+      showlegend: false,
+      yaxis: { gridcolor: tc.grid, zeroline: false, ticksuffix: '%', tickfont: { size: 10 }, rangemode: 'tozero' }
+    }), cfg);
+  }
+  drawCharts();
+
+  /* ---------- THEME TOGGLE ---------- */
+  const toggle = document.getElementById('themeToggle');
+  const themeLabel = document.getElementById('themeLabel');
+  toggle.addEventListener('click', () => {
+    const dark = document.body.classList.toggle('theme-dark');
+    document.body.classList.toggle('theme-light', !dark);
+    themeLabel.textContent = dark ? 'Dark' : 'Light';
+    drawCharts();
+  });
+
+  /* ---------- SEGMENTED CONTROLS ---------- */
+  document.querySelectorAll('.seg').forEach(seg => {
+    seg.addEventListener('click', e => {
+      if (e.target.tagName !== 'BUTTON') return;
+      seg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      e.target.classList.add('active');
+    });
+  });
+
+  /* ---------- MOBILE FILTERS ---------- */
+  const ft = document.getElementById('filtersToggle');
+  if (ft) ft.addEventListener('click', () => document.getElementById('controlsRow').classList.toggle('open'));
+</script>
+</body>
+</html>

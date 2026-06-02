@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bitcoin FIRE Calculator</title>
+<link rel="icon" href="../static/favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root {
+    --page-bg: #f7f8fb;
+    --card: #ffffff;
+    --border: #e8eaf0;
+    --text: #0b1424;
+    --muted: #64748b;
+    --accent: #ff8000;
+    --accent-hover: #b35900;
+    --accent-soft: #fff3e6;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --warning-soft: #fffbeb;
+    --shadow-sm: 0 1px 2px rgba(11,20,36,.05);
+    --shadow-md: 0 6px 20px rgba(11,20,36,.08);
+    --shadow-lg: 0 18px 50px rgba(11,20,36,.12);
+    --radius: 16px;
+    --radius-sm: 12px;
+    --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-num: 'Inter', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font);
+    background: var(--page-bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+
+  /* ---------- HERO ---------- */
+  .hero {
+    background:
+      radial-gradient(1200px 420px at 50% -120px, rgba(255,128,0,.20), transparent 60%),
+      linear-gradient(180deg, #11161f 0%, #161c27 100%);
+    color: #fff;
+    text-align: center;
+    padding: 40px 20px 30px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,128,0,.6), transparent);
+  }
+  .hero-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .hero-logo {
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #ff8000, #b35900);
+    display: grid; place-items: center;
+    box-shadow: 0 8px 24px rgba(255,128,0,.35);
+    flex-shrink: 0;
+  }
+  .hero-logo img { width: 36px; height: 36px; display: block; }
+  .hero h1 {
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+  }
+  .hero h1 .fire { color: var(--accent); }
+  .hero .tagline {
+    color: #b8c0cf;
+    font-size: clamp(.95rem, 2.5vw, 1.1rem);
+    max-width: 620px;
+    margin: 10px auto 0;
+    font-family: var(--font-num);
+  }
+  .hero .pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 18px;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.14);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: .8rem;
+    color: #d9dee7;
+  }
+  .pill-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+
+  /* ---------- LAYOUT ---------- */
+  .wrap {
+    max-width: 760px;
+    margin: -28px auto 0;
+    padding: 0 16px 60px;
+    position: relative;
+    z-index: 2;
+  }
+  .wide { max-width: 1080px; }
+
+  /* ---------- INPUT CARD ---------- */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    padding: 28px;
+  }
+  @media (max-width: 520px) { .card { padding: 20px 16px; } }
+
+  .card-head { margin-bottom: 22px; }
+  .card-head h2 { font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; }
+  .card-head p { color: var(--muted); font-size: .9rem; margin-top: 4px; font-family: var(--font-num); }
+
+  .section {
+    padding: 18px 0;
+    border-top: 1px solid var(--border);
+  }
+  .section:first-of-type { border-top: none; padding-top: 4px; }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  .section-title .num {
+    width: 20px; height: 20px;
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+    border-radius: 6px;
+    display: grid; place-items: center;
+    font-size: .72rem;
+  }
+
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .field label {
+    display: block;
+    font-size: .85rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .field .hint { font-size: .76rem; color: var(--muted); margin-top: 6px; font-family: var(--font-num); }
+
+  .input, .select {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 1rem;
+    font-family: var(--font-num);
+    color: var(--text);
+    background: #fbfcfe;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+  }
+  .input:focus, .select:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(255,128,0,.12);
+  }
+  .select { appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center; padding-right: 40px;
+  }
+
+  .input-prefix { position: relative; }
+  .input-prefix .unit {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    font-size: .85rem; color: var(--muted); font-weight: 600; font-family: var(--font-num);
+    pointer-events: none;
+  }
+  .input-prefix .input { padding-right: 50px; }
+
+  /* Segmented / pill toggle */
+  .segmented {
+    display: inline-flex;
+    background: #f1f3f8;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px;
+    gap: 4px;
+    width: 100%;
+  }
+  .segmented button {
+    flex: 1;
+    min-height: 40px;
+    border: none;
+    background: transparent;
+    border-radius: 999px;
+    font-family: var(--font);
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .15s;
+    padding: 0 8px;
+  }
+  .segmented button.active {
+    background: #fff;
+    color: var(--accent-hover);
+    box-shadow: var(--shadow-sm);
+  }
+  .segmented button:hover:not(.active) { color: var(--text); }
+
+  .btn-calc {
+    width: 100%;
+    min-height: 56px;
+    margin-top: 22px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(160deg, #ff8c1a, #ff8000);
+    color: #fff;
+    font-family: var(--font);
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 10px 26px rgba(255,128,0,.34);
+    transition: transform .12s, box-shadow .12s, background .15s;
+  }
+  .btn-calc:hover { background: linear-gradient(160deg, #ff8000, #e67300); transform: translateY(-2px); box-shadow: 0 14px 32px rgba(255,128,0,.42); }
+  .btn-calc:active { transform: translateY(0); }
+  .btn-calc:focus-visible { outline: 3px solid rgba(255,128,0,.4); outline-offset: 3px; }
+
+  /* ---------- RESULTS ---------- */
+  .results { margin-top: 36px; }
+
+  .outcome {
+    background: linear-gradient(135deg, #fff 0%, var(--accent-soft) 100%);
+    border: 1px solid #ffe1c2;
+    border-radius: var(--radius);
+    padding: 28px;
+    box-shadow: var(--shadow-md);
+    text-align: center;
+  }
+  .outcome .eyebrow {
+    font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent-hover); margin-bottom: 10px;
+  }
+  .outcome p {
+    font-size: clamp(1.15rem, 3.2vw, 1.55rem);
+    font-weight: 700;
+    letter-spacing: -.01em;
+    line-height: 1.4;
+    max-width: 620px;
+    margin: 0 auto;
+  }
+  .outcome p .hl { color: var(--accent); }
+  .outcome p .good { color: var(--success); }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 18px;
+  }
+  @media (max-width: 720px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 380px) { .kpis { grid-template-columns: 1fr; } }
+
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .kpi:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+  .kpi .label { font-size: .76rem; color: var(--muted); font-weight: 600; }
+  .kpi .value { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; margin-top: 6px; font-family: var(--font-num); }
+  .kpi .value.accent { color: var(--accent); }
+  .kpi .value.good { color: var(--success); }
+  .kpi .sub { font-size: .74rem; color: var(--muted); margin-top: 3px; font-family: var(--font-num); }
+
+  /* Callout */
+  .callout {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-top: 18px;
+    padding: 16px 18px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    border: 1px solid #fecaca;
+  }
+  .callout .ic {
+    flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px;
+    background: #fee2e2; color: var(--danger);
+    display: grid; place-items: center; font-size: 1.2rem;
+  }
+  .callout .title { font-weight: 700; color: var(--danger); font-size: .95rem; }
+  .callout .body { font-size: .86rem; color: #7f1d1d; margin-top: 2px; font-family: var(--font-num); }
+
+  /* Block heading */
+  .block-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 40px 0 16px;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .block-head h3 { font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; }
+
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    border-radius: var(--radius-sm);
+    font-family: var(--font); font-weight: 600; font-size: .88rem; color: var(--text);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent-hover); box-shadow: var(--shadow-sm); }
+
+  /* Table */
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table { width: 100%; border-collapse: collapse; min-width: 860px; font-family: var(--font-num); }
+  thead th {
+    position: sticky; top: 0;
+    background: #fafbfd;
+    text-align: right;
+    font-size: .74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--muted);
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  thead th:first-child, tbody td:first-child { text-align: left; }
+  tbody td {
+    text-align: right;
+    padding: 13px 16px;
+    font-size: .88rem;
+    border-bottom: 1px solid #f1f3f8;
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #fdfdff; }
+  tbody td:first-child { font-weight: 700; }
+  .pos { color: var(--success); font-weight: 600; }
+  .neg { color: var(--danger); font-weight: 600; }
+  tr.depleted { background: var(--danger-soft); }
+  tr.depleted:hover { background: #fee9e9; }
+  tr.depleted td { color: var(--danger); font-weight: 600; }
+  .tag-depleted {
+    display: inline-block; font-size: .68rem; font-weight: 700;
+    background: var(--danger); color: #fff; padding: 2px 8px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .05em; margin-left: 6px;
+  }
+
+  /* Charts */
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 18px;
+  }
+  .chart-card h4 { font-size: .98rem; font-weight: 700; margin-bottom: 4px; }
+  .chart-card .csub { font-size: .8rem; color: var(--muted); margin-bottom: 10px; font-family: var(--font-num); }
+  .chart { width: 100%; height: 320px; }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 36px 20px;
+    color: var(--muted);
+    font-size: .86rem;
+    font-family: var(--font-num);
+    border-top: 1px solid var(--border);
+    margin-top: 50px;
+    background: #fff;
+  }
+  footer .heart { color: var(--accent); }
+  footer .zap { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--accent-hover); font-weight: 600; }
+</style>
+</head>
+<body>
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-brand">
+      <span class="hero-logo"><img src="../static/favicon.png" alt="Bitcoin FIRE logo" /></span>
+      <h1>Bitcoin <span class="fire">FIRE</span> Calculator</h1>
+    </div>
+    <p class="tagline">Model your Bitcoin retirement — see how much you can withdraw and how long your stack lasts.</p>
+    <span class="pill-badge"><span class="dot"></span> Free · No sign-up · Runs in your browser</span>
+  </header>
+
+  <!-- INPUT CARD -->
+  <main class="wrap">
+    <div class="card">
+      <div class="card-head">
+        <h2>Build your plan</h2>
+        <p>Fill in the basics below. Sensible defaults are pre-filled — tweak as you like.</p>
+      </div>
+
+      <!-- Your stack -->
+      <div class="section">
+        <div class="section-title"><span class="num">1</span> Your stack</div>
+        <div class="grid grid-2">
+          <div class="field">
+            <label for="btc">Bitcoin Stack</label>
+            <div class="input-prefix">
+              <input class="input" id="btc" type="text" inputmode="decimal" value="5" />
+              <span class="unit">BTC</span>
+            </div>
+            <div class="hint">Total bitcoin you hold today.</div>
+          </div>
+          <div class="field">
+            <label for="startYear">Withdrawal Starting Year</label>
+            <input class="input" id="startYear" type="text" inputmode="numeric" value="2026" />
+            <div class="hint">The year you begin spending from your stack.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Growth model -->
+      <div class="section">
+        <div class="section-title"><span class="num">2</span> Growth model</div>
+        <div class="grid grid-2">
+          <div class="field">
+            <label for="growth">Growth Model</label>
+            <select class="select" id="growth">
+              <option>Model 1 — Conservative</option>
+              <option>Model 2</option>
+              <option>Model 3</option>
+              <option selected>Model 4 — Balanced</option>
+              <option>Model 5</option>
+              <option>Model 6</option>
+              <option>Model 7 — Aggressive</option>
+              <option>Fixed CAGR %</option>
+              <option>CAGR Range</option>
+            </select>
+            <div class="hint">How bitcoin's price is projected to grow over time.</div>
+          </div>
+          <div class="field">
+            <label for="cagr">Fixed CAGR %</label>
+            <div class="input-prefix">
+              <input class="input" id="cagr" type="text" inputmode="decimal" value="21" />
+              <span class="unit">%</span>
+            </div>
+            <div class="hint">Used when "Fixed CAGR %" is selected.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Withdrawals -->
+      <div class="section">
+        <div class="section-title"><span class="num">3</span> Withdrawals</div>
+        <div class="grid">
+          <div class="field">
+            <label>Fixed Withdrawal?</label>
+            <div class="segmented" role="group" aria-label="Fixed withdrawal type">
+              <button type="button" class="active">No</button>
+              <button type="button">Yes — %</button>
+              <button type="button">Yes — $</button>
+            </div>
+            <div class="hint">Keep withdrawals dynamic, or lock a fixed percent / dollar amount.</div>
+          </div>
+          <div class="field">
+            <label>Withdrawal Model</label>
+            <div class="segmented" role="group" aria-label="Withdrawal model">
+              <button type="button" class="active">Default</button>
+              <button type="button">Custom</button>
+            </div>
+            <div class="hint">Default schedule, or define your own per-year rates.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Adjustments -->
+      <div class="section">
+        <div class="section-title"><span class="num">4</span> Adjustments</div>
+        <div class="grid grid-2">
+          <div class="field">
+            <label for="taxes">Taxes</label>
+            <div class="input-prefix">
+              <input class="input" id="taxes" type="text" inputmode="decimal" value="20" />
+              <span class="unit">%</span>
+            </div>
+            <div class="hint">Capital-gains rate applied to withdrawals.</div>
+          </div>
+          <div class="field">
+            <label for="inflation">Inflation</label>
+            <div class="input-prefix">
+              <input class="input" id="inflation" type="text" inputmode="decimal" value="3" />
+              <span class="unit">%</span>
+            </div>
+            <div class="hint">Erodes the real value of your spending each year.</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-calc" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10"/><line x1="12" y1="10" x2="12" y2="10"/><line x1="16" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="8" y2="14"/><line x1="12" y1="14" x2="12" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
+        Calculate my plan
+      </button>
+    </div>
+
+    <!-- RESULTS -->
+    <section class="results">
+      <div class="outcome">
+        <div class="eyebrow">Your result</div>
+        <p>With <span class="hl">5 BTC</span>, starting in <span class="hl">2026</span>, you can withdraw about <span class="hl">$72,168</span> in your first year — and your portfolio <span class="good">lasts through 2055</span>.</p>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="label">First-year withdrawal</div>
+          <div class="value accent">$72,168</div>
+          <div class="sub">after 20% tax</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total withdrawn</div>
+          <div class="value">$21.8M</div>
+          <div class="sub">2026 – 2055</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Lasts through</div>
+          <div class="value good">2055</div>
+          <div class="sub">29 years of runway</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Ending stack</div>
+          <div class="value">1.07 BTC</div>
+          <div class="sub">never fully depleted</div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <div class="ic">⚠️</div>
+        <div>
+          <div class="title">Watch your withdrawal rate</div>
+          <div class="body">At a higher withdrawal rate your stack could run out by <strong>2034</strong>. Lower your spend or extend your horizon to stay safe.</div>
+        </div>
+      </div>
+
+      <!-- TABLE -->
+      <div class="block-head">
+        <h3>Year-by-year breakdown</h3>
+        <button class="btn-ghost" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export to CSV
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th><th>CAGR</th><th>Modeled Price</th><th>Withdrawal %</th>
+              <th>Portfolio Return</th><th>Withdrawal Amount</th><th>Remaining Principal</th>
+              <th>Remaining BTC</th><th>Total Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>2026</td><td>21.0%</td><td>$78,000</td><td>3.50%</td><td class="pos">+$81,900</td><td>$72,168</td><td>$376,832</td><td>4.92</td><td>$383,760</td></tr>
+            <tr><td>2027</td><td>20.0%</td><td>$93,600</td><td>3.45%</td><td class="pos">+$92,196</td><td>$84,512</td><td>$444,108</td><td>4.84</td><td>$452,944</td></tr>
+            <tr><td>2028</td><td>19.0%</td><td>$111,384</td><td>3.40%</td><td class="pos">+$102,338</td><td>$98,640</td><td>$519,640</td><td>4.75</td><td>$528,820</td></tr>
+            <tr><td>2029</td><td>18.0%</td><td>$131,433</td><td>3.35%</td><td class="pos">+$113,217</td><td>$114,920</td><td>$604,720</td><td>4.66</td><td>$612,477</td></tr>
+            <tr><td>2030</td><td>17.0%</td><td>$153,776</td><td>3.30%</td><td class="pos">+$124,066</td><td>$132,468</td><td>$698,140</td><td>4.57</td><td>$702,756</td></tr>
+            <tr><td>2031</td><td>16.0%</td><td>$178,380</td><td>3.25%</td><td class="pos">+$135,510</td><td>$151,704</td><td>$799,420</td><td>4.48</td><td>$799,142</td></tr>
+            <tr><td>2032</td><td>15.0%</td><td>$205,137</td><td>3.20%</td><td class="pos">+$146,628</td><td>$172,008</td><td>$908,560</td><td>4.43</td><td>$908,757</td></tr>
+            <tr><td>2033</td><td>14.0%</td><td>$233,856</td><td>3.15%</td><td class="pos">+$156,720</td><td>$193,344</td><td>$1,021,920</td><td>4.37</td><td>$1,021,950</td></tr>
+            <tr><td>2034</td><td>13.0%</td><td>$264,257</td><td>3.10%</td><td class="pos">+$166,041</td><td>$215,712</td><td>$1,134,820</td><td>4.29</td><td>$1,133,862</td></tr>
+            <tr class="depleted"><td>2035 <span class="tag-depleted">Depleted</span></td><td>12.0%</td><td>$295,968</td><td>9.80%</td><td class="neg">-$402,118</td><td>$0</td><td>$0</td><td>0.00</td><td>$0</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- CHARTS -->
+      <div class="block-head"><h3>Visualize it</h3></div>
+      <div class="charts">
+        <div class="chart-card">
+          <h4>Modeled Price vs Remaining BTC</h4>
+          <div class="csub">Price climbs while your stack is slowly drawn down.</div>
+          <div id="chart1" class="chart"></div>
+        </div>
+        <div class="chart-card">
+          <h4>Withdrawal % over time</h4>
+          <div class="csub">The share of your stack you spend each year.</div>
+          <div id="chart2" class="chart"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>Copyright © 2026 — With <span class="heart">❤</span> by @bitcoinhornet</div>
+    <div class="zap">⚡ bitcoinhornet@getalby.com</div>
+  </footer>
+
+<script>
+  // Sample data
+  const years = [2026,2027,2028,2029,2030,2031,2032,2033,2034,2035];
+  const prices = [78000,93600,111384,131433,153776,178380,205137,233856,264257,295968];
+  const btc = [4.92,4.84,4.75,4.66,4.57,4.48,4.43,4.37,4.29,0.00];
+  const wpct = [3.50,3.45,3.40,3.35,3.30,3.25,3.20,3.15,3.10,9.80];
+
+  const light = {
+    paper_bgcolor: '#ffffff',
+    plot_bgcolor: '#ffffff',
+    font: { family: 'Inter, system-ui, sans-serif', color: '#0b1424', size: 12 },
+    margin: { t: 10, r: 16, b: 40, l: 56 },
+    showlegend: true,
+    legend: { orientation: 'h', y: -0.22, x: 0.5, xanchor: 'center', font: { size: 11 } }
+  };
+  const gridAxis = { gridcolor: '#eef0f5', zerolinecolor: '#e8eaf0', linecolor: '#e8eaf0', tickfont: { color: '#64748b' } };
+  const config = { responsive: true, displayModeBar: false };
+
+  Plotly.newPlot('chart1', [
+    {
+      x: years, y: prices, name: 'Modeled Price',
+      type: 'scatter', mode: 'lines+markers',
+      line: { color: '#ff8000', width: 3, shape: 'spline' },
+      marker: { color: '#ff8000', size: 6 },
+      yaxis: 'y'
+    },
+    {
+      x: years, y: btc, name: 'Remaining BTC',
+      type: 'scatter', mode: 'lines+markers',
+      line: { color: '#0b1424', width: 2.5, dash: 'dot' },
+      marker: { color: '#0b1424', size: 5 },
+      yaxis: 'y2'
+    }
+  ], Object.assign({}, light, {
+    xaxis: Object.assign({}, gridAxis, { dtick: 1 }),
+    yaxis: Object.assign({}, gridAxis, { title: { text: 'Price (USD)', font: { size: 11, color: '#64748b' } }, tickprefix: '$' }),
+    yaxis2: Object.assign({}, gridAxis, { title: { text: 'BTC', font: { size: 11, color: '#64748b' } }, overlaying: 'y', side: 'right', gridcolor: 'transparent' })
+  }), config);
+
+  Plotly.newPlot('chart2', [
+    {
+      x: years, y: wpct, name: 'Withdrawal %',
+      type: 'bar',
+      marker: {
+        color: wpct.map(v => v >= 9 ? '#dc2626' : '#ff8000'),
+        line: { width: 0 }
+      }
+    }
+  ], Object.assign({}, light, {
+    showlegend: false,
+    margin: { t: 10, r: 16, b: 40, l: 48 },
+    xaxis: Object.assign({}, gridAxis, { dtick: 1 }),
+    yaxis: Object.assign({}, gridAxis, { ticksuffix: '%' })
+  }), config);
+</script>
+</body>
+</html>

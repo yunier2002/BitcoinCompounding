@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+venv/
+venv314/
+env/
+.venv/
+
+# IDE
+.idea/
+
+# Playwright / local artifacts
+.playwright-cli/
+
+# Temp test & parity harness files (regenerated as needed)
+_parity_*.py
+_parity_*.json
+_baseline_test.py
+_harden_test.py
+_feat_test.py
+
+# OS
+.DS_Store
+Thumbs.db
