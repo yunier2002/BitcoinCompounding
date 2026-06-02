@@ -82,20 +82,34 @@ requirements.txt                # flask
 - Models 1–7: the 30-value arrays in `APP_DATA.models`.
 - `model_fixed`: one user CAGR × 30. `model_range`: `calculateCagrRange(max,min,30)` (exp decay).
 
+### Horizon
+The projection covers **`current_year` through `current_year + 30` inclusive = 31 rows**
+(constant `HORIZON` in calculator.js), so it always spans a full 30 years forward and
+the runway reads 30. The 30-value model arrays hold their last value for the final year;
+`calculateCagrRange`/`calculateWithdrawalModel` produce `HORIZON` values.
+
 ### Withdrawal modes (from `yearOffset = startYear - currentYear`)
 - **Fixed USD** (`yes ($)`): constant dollars; taxes gross-up the implied % via `usd/(1-taxes)`.
+  Optional `usdReal` checkbox grows the amount with inflation so the **real** value stays constant.
 - **Fixed %** (`yes (%)`): constant % of `(principal + return)`; taxes reduce the net.
 - **Model-driven** (`No`): `Default` curve (`defaultWithdrawalModel`) or a `Custom`
   max/min curve from `calculateWithdrawalModel()`.
+- **Cap / floor** (`withdrawalCap` / `withdrawalFloor`, in today's $, grows with inflation):
+  optional limits applied to ANY mode after the per-year amount is computed; the gross
+  (principal) draw is scaled proportionally. Great for "only spend up to $X, invest the rest".
 - Optional **inflation** adds a real-dollar ("Today's $") column and real-dollar summary.
-- A year where `remaining_principal <= 0` is flagged `depleted` (red row + warning).
+- Every row carries a **cumulative** total; a year where `remaining_principal <= 0` is
+  flagged `depleted` (red row + warning).
 
-`compute(inputs, data)` returns `{ rows, summary }`, mirroring the old `main_table_data`/`summary`.
+`compute(inputs, data)` returns `{ rows, summary }`. The summary's `avgWithdrawal` averages
+only the **first 10 drawdown years** (near-term realism), not the full span.
 
 ### ⚠️ Parity is the contract
-`calculator.js` must produce **byte-identical** output to the original Python. If you
-change the math, re-run the parity check (see Verification). Don't "improve" the
-formulas without the user asking — these numbers are the product.
+`calculator.js`'s first 30 rows must stay **byte-identical** to the original Python baseline
+(the `_parity_*` harness). 9/10 scenarios match exactly; `model_range` intentionally differs
+because its CAGR range now re-spreads across the 31-year horizon. Re-run the parity check after
+any math change, and don't "improve" the formulas without the user asking — these numbers are
+the product. New optional inputs (cap/floor/usdReal) default off, preserving parity.
 
 ## UI notes
 

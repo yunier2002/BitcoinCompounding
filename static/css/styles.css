@@ -257,6 +257,19 @@ input[type=number] { -moz-appearance: textfield; }
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hidden { display: none !important; }
 
+.sub-label {
+  font-size: 0.74rem; font-weight: 600; color: var(--muted); margin: 14px 0 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.check-row {
+  display: flex; align-items: center; gap: 8px; margin-top: 9px;
+  font-size: 0.78rem; font-weight: 500; color: var(--muted); cursor: pointer;
+}
+.check-row input[type="checkbox"] {
+  width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
+}
+.check-row span { display: inline-flex; align-items: center; gap: 5px; }
+
 .btn-calc {
   width: 100%; margin-top: 14px;
   background: var(--accent); color: var(--accent-ink); border: none; border-radius: var(--radius-sm);

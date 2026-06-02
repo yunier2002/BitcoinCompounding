@@ -13,7 +13,8 @@
     max_custom_model_range: 'cmax', min_custom_model_range: 'cmin',
     withdrawal_starting_year: 'year', fixed_withdrawal: 'fixed',
     withdrawal_percentage: 'wp', withdrawal_usd: 'wu', withdrawal_model: 'wm',
-    max_withdrawal: 'wmax', min_withdrawal: 'wmin', taxes: 'tax', inflation: 'infl'
+    max_withdrawal: 'wmax', min_withdrawal: 'wmin', taxes: 'tax', inflation: 'infl',
+    usd_real: 'real', withdrawal_cap: 'cap', withdrawal_floor: 'floor'
   };
 
   function readInputs() {
@@ -31,7 +32,10 @@
       maxWithdrawal: $('max_withdrawal').value,
       minWithdrawal: $('min_withdrawal').value,
       taxes: $('taxes').value,
-      inflation: $('inflation').value
+      inflation: $('inflation').value,
+      usdReal: $('usd_real').checked,
+      withdrawalCap: $('withdrawal_cap').value,
+      withdrawalFloor: $('withdrawal_floor').value
     };
   }
 
@@ -73,6 +77,8 @@
 
     if ($('taxes').value && num($('taxes').value, true) === null) { markField($('taxes'), true); ok = false; }
     if ($('inflation').value && num($('inflation').value, true) === null) { markField($('inflation'), true); ok = false; }
+    if ($('withdrawal_cap').value && num($('withdrawal_cap').value, false) === null) { markField($('withdrawal_cap'), true); ok = false; }
+    if ($('withdrawal_floor').value && num($('withdrawal_floor').value, false) === null) { markField($('withdrawal_floor'), true); ok = false; }
     return ok;
   }
 
@@ -122,6 +128,7 @@
     { k: 'portfolioReturn', label: 'Portfolio Return', tip: 'Yearly portfolio growth from the CAGR.' },
     { k: 'withdrawalAmount', label: 'Withdrawal', tip: 'Amount withdrawn, after taxes if specified.' },
     { k: 'withdrawalReal', label: "Today's $", tip: "Withdrawal in today's dollars after inflation.", inflationOnly: true },
+    { k: 'cumulative', label: 'Cumulative', tip: 'Running total of everything withdrawn so far.' },
     { k: 'remainingPrincipal', label: 'Remaining Principal', tip: 'Portfolio value left after growth, withdrawal and taxes.' },
     { k: 'remainingBtc', label: 'Remaining BTC', tip: 'Bitcoin remaining at the modeled price.' },
     { k: 'totalValue', label: 'Total Value', tip: 'Value if no withdrawal had been taken (for comparison).' }
@@ -311,7 +318,8 @@
       fixed_withdrawal: inputs.fixedWithdrawal, withdrawal_percentage: inputs.withdrawalPercentage,
       withdrawal_usd: inputs.withdrawalUsd, withdrawal_model: inputs.withdrawalModel,
       max_withdrawal: inputs.maxWithdrawal, min_withdrawal: inputs.minWithdrawal,
-      taxes: inputs.taxes, inflation: inputs.inflation
+      taxes: inputs.taxes, inflation: inputs.inflation,
+      usd_real: inputs.usdReal ? '1' : '', withdrawal_cap: inputs.withdrawalCap, withdrawal_floor: inputs.withdrawalFloor
     };
     Object.keys(PARAM_MAP).forEach(function (id) {
       var v = fieldVals[id];
@@ -327,7 +335,9 @@
       var key = PARAM_MAP[id];
       if (params.has(key)) {
         var el = $(id);
-        if (el) el.value = params.get(key);
+        if (!el) return;
+        if (el.type === 'checkbox') el.checked = params.get(key) === '1';
+        else el.value = params.get(key);
       }
     });
     // reflect hidden-driven UI
@@ -440,6 +450,7 @@
     });
 
     $('calcForm').addEventListener('submit', function (e) { e.preventDefault(); runCalculation(); });
+    $('usd_real').addEventListener('change', runCalculation);
     // "Why this?" in the starting-point card opens + scrolls to the education panel
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('[data-edu]');
