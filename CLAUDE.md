@@ -5,170 +5,161 @@ app does, how it is wired together, and the non-obvious decisions behind it.
 
 ## What this app is
 
-A single-page Flask web app that models **Bitcoin-funded retirement
-withdrawals** (FIRE = *Financial Independence, Retire Early*). The user enters a
-starting BTC stack and assumptions, and the app projects 30 years of:
+A single-page web app that models **Bitcoin-funded retirement withdrawals**
+(FIRE = *Financial Independence, Retire Early*). The user enters a starting BTC
+stack and assumptions, and the app projects 30 years of:
 
 - modeled BTC price (compounded by a chosen CAGR curve),
 - yearly withdrawal % and USD amount (after optional taxes),
 - remaining USD principal and remaining BTC,
 - "total value" had no withdrawals been taken.
 
-Results render as a table, three Plotly charts, and a CSV export. Live at
-**https://bitcoincompounding.com**. Authored by @bitcoinhornet.
+Results render as KPI cards, a year-by-year table (stacked cards on mobile),
+three Plotly charts, and a CSV export. Live at **https://bitcoincompounding.com**.
+Authored by @bitcoinhornet.
+
+## Architecture (important — changed June 2026)
+
+**The calculation runs entirely in the browser.** Flask is now just a page
+renderer + data provider; there is no server-side math and no form POST.
+
+- `GET /` reads the latest data and embeds it into the page as
+  `window.APP_DATA`, then renders `index.html`. The browser does everything else.
+- This makes the privacy/offline goals real: the user's BTC amount **never leaves
+  the device**, results are instant, the tool works offline, and scenarios are
+  shareable via URL with no server state.
+
+```js
+window.APP_DATA = {
+  currentYear, lastYear,
+  trueMarketMean,           // latest row of true_market_mean.csv
+  powerLawYearlyPrices,     // hardcoded dict in app.py
+  models,                   // 7 × 30 CAGR arrays
+  defaultWithdrawalModel,   // withdrawal_percentage_models[1]
+}
+```
 
 ## Tech stack
 
-- **Backend:** Flask 2.2.5, Python. Single module `app.py`. No database.
-- **Data/compute:** plain `csv` + arithmetic. `pandas` and `plotly` are in
-  `requirements.txt`; only `plotly` is actually used server-side (to emit chart
-  JSON). `pandas` is currently unused.
-- **Frontend:** server-rendered Jinja2 (`templates/index.html`), Bootstrap 4,
-  jQuery, Font Awesome, and Plotly.js (all via CDN). Custom CSS in
-  `static/css/styles.css`, custom JS in `static/js/scripts.js`.
-- **State:** a flat `visit_count.txt` counter. No sessions, no auth, no DB.
+- **Backend:** Flask, single module `app.py`. No database. Only stdlib + Flask.
+  (Plotly/pandas are no longer server dependencies — `requirements.txt` is just Flask.)
+- **Frontend:** server-rendered Jinja2 shell (`templates/index.html`) + vanilla JS.
+  - `static/js/calculator.js` — the model math (pure functions; `window.BFC`).
+  - `static/js/app.js` — UI: read inputs, validate, render KPIs/table/cards/charts,
+    conditional fields, model cards, theme toggle, shareable URL, CSV export, offline download.
+  - `static/js/plotly-2.35.2.min.js` — **vendored** Plotly (no CDN → true offline).
+  - `static/css/styles.css` — dark theme (default) + light theme via `body.light`.
+- **State:** a flat `visit_count.txt` counter (anonymous ping from JS, once per session).
 
 ## Repository layout
 
 ```
-app.py                          # entire backend: routes + financial model
-templates/index.html            # the only page (form + results + charts + modal)
-static/css/styles.css           # dark theme (#020817 bg, #ff8000 bitcoin orange)
-static/js/scripts.js            # form toggling, input formatting, CSV export, visit ping
-static/favicon.png              # 325 KB — doubles as the logo image
-static/HistoricCAGR.png         # reference chart shown on hover
-true_market_mean.csv            # daily "True Market Mean" series; LAST row is the live input
+app.py                          # Flask: serves the page + embeds APP_DATA; /increment-visit-count
+templates/index.html            # page shell: topbar, input panel, results scaffold, compare + education accordions
+static/js/calculator.js         # MODEL MATH (ported from the old server-side app.py)
+static/js/app.js                # all UI wiring & rendering
+static/js/plotly-2.35.2.min.js  # vendored Plotly (~4.5 MB)
+static/css/styles.css           # dark + light themes (CSS variables)
+static/favicon.png              # 325 KB flame icon (also the header logo)
+static/HistoricCAGR.png         # legacy reference image (not currently shown)
+true_market_mean.csv            # daily "True Market Mean"; LAST row is the live starting price for Models 1-4
 visit_count.txt                 # integer visit counter
-requirements.txt                # flask, plotly, pandas
+mockups/                        # the 3 redesign mockups (A chosen); kept for reference
+requirements.txt                # flask
 ```
 
-## How the model works (the important part)
+## How the model works (now in `calculator.js`, ported verbatim from old `app.py`)
 
 ### Starting price (per selected model)
-- **Models 1–4** (CAGR models): start from **Bitcoin True Market Mean** — the
-  *last row* of `true_market_mean.csv` (`get_latest_true_market_mean()`). TMM is
-  treated as fair value (price spends ~half its time above/below), smoothing the
-  4-year cycle.
-- **Models 5–7** (Power Law models): start from a hardcoded end-of-*last-year*
-  price in `power_law_yearly_prices` — Model 5 = `Middle`, 6 = `Median`,
-  7 = `Bottom`.
-- **`model_fixed` / `model_range`** (user custom CAGR): fall back to TMM.
+- **Models 1–4** (CAGR): start from **True Market Mean** (`APP_DATA.trueMarketMean`).
+- **Models 5–7** (Power Law): start from the hardcoded end-of-*last-year* price —
+  5 = `Middle`, 6 = `Median`, 7 = `Bottom`.
+- **Advanced custom** (`model_fixed` / `model_range`): fall back to True Market Mean.
 
-`starting_principal_amount = starting_bitcoin_stack * starting_price`.
+`startingPrincipal = startingStack * startingPrice`.
 
-### CAGR curves (`models` dict, 30 values each)
-- Models 1–4: smoothly decreasing CAGR, aggressive→conservative.
-- Models 5–7: Power-Law-shaped decay, higher starting CAGR but higher start price.
-- `model_fixed`: one user CAGR repeated 30×.
-- `model_range`: `calculate_cagr_range(max, min, 30)` — exponential decay max→min.
+### CAGR curves
+- Models 1–7: the 30-value arrays in `APP_DATA.models`.
+- `model_fixed`: one user CAGR × 30. `model_range`: `calculateCagrRange(max,min,30)` (exp decay).
 
-### Optional inflation adjustment
-If the **Inflation %** field is set, each row also gets a `withdrawal_real` value
-(`withdrawal / (1 + inflation) ** years_from_now`) shown in a "Withdrawal
-(Today's $)" column, and the summary reports totals in today's dollars. Leave it
-blank and the table/output is byte-for-byte identical to before the feature.
+### Withdrawal modes (from `yearOffset = startYear - currentYear`)
+- **Fixed USD** (`yes ($)`): constant dollars; taxes gross-up the implied % via `usd/(1-taxes)`.
+- **Fixed %** (`yes (%)`): constant % of `(principal + return)`; taxes reduce the net.
+- **Model-driven** (`No`): `Default` curve (`defaultWithdrawalModel`) or a `Custom`
+  max/min curve from `calculateWithdrawalModel()`.
+- Optional **inflation** adds a real-dollar ("Today's $") column and real-dollar summary.
+- A year where `remaining_principal <= 0` is flagged `depleted` (red row + warning).
 
-### Withdrawal logic (per year `i`, `year_offset = withdrawal_starting_year - current_year`)
-For each of 30 years:
-1. `modeled_price *= (1 + cagr[i])`; `portfolio_return = remaining_principal * cagr[i]`.
-2. Before `year_offset`: no withdrawal.
-3. From `year_offset` on, one of three modes:
-   - **Fixed USD** (`yes ($)`): withdraw a constant dollar amount; if taxes set,
-     the *gross* needed is `amount / (1 - taxes)` and that drives the implied %.
-   - **Fixed %** (`yes (%)`): withdraw a constant % of `(principal + return)`;
-     taxes reduce the net received.
-   - **Model-driven** (`No`): use `selected_withdrawal_model` — either the
-     **Default** curve (`withdrawal_percentage_models[1]`, a 10%→3% decay over
-     ~20 years) or a **Custom** max/min curve from `calculate_withdrawal_model()`.
-4. `remaining_principal += portfolio_return - pre_tax_withdrawal`.
-5. `remaining_btc_stack = remaining_principal / modeled_price`.
+`compute(inputs, data)` returns `{ rows, summary }`, mirroring the old `main_table_data`/`summary`.
 
-`calculate_withdrawal_model(max, min)` builds a 20-year exponential decay from
-max→min (softened 5% via `adjustment_factor = 0.95`, floored at `min`) then
-appends 10 more years pinned at `min` → 30 values total.
+### ⚠️ Parity is the contract
+`calculator.js` must produce **byte-identical** output to the original Python. If you
+change the math, re-run the parity check (see Verification). Don't "improve" the
+formulas without the user asking — these numbers are the product.
 
-### Routes
-- `GET/POST /` — render form; on POST it first runs `validate_inputs()` and, if
-  anything is missing/non-numeric, re-renders the form with an `errors` alert
-  (no 500). Otherwise it computes the table + summary card + 3 charts and
-  re-renders.
-- `GET/POST /increment-visit-count` — increment `visit_count.txt`. Called by JS
-  once per browser session (guarded by `sessionStorage`).
+## UI notes
 
-### Results UI extras
-- **Summary card** (`summary` dict) — plain-language recap above the table:
-  starting BTC, first-year withdrawal, lifetime total withdrawn, and either a
-  green "lasts through <year>" line or an orange ⚠️ depletion warning.
-- **Depletion highlighting** — any year where `remaining_principal <= 0` gets a
-  `depleted` flag → rendered with the `.row-depleted` red style; `depletion_year`
-  is the first such year.
+- **Topbar:** logo + title aligned on one line; right side = Private badge (privacy/
+  offline explainer + the "enter 1 BTC, multiply later" tip), Share, Offline, theme toggle.
+- **Input panel** (sticky on desktop, stacks on mobile), grouped: *Your stack · Growth
+  model · Withdrawals · Adjustments*. Model selection is **Conservative/Balanced/
+  Aggressive cards** in two groups — CAGR-based (Aggressive=1, Balanced=2, Conservative=4)
+  and Power-Law-based (Aggressive=5, **Balanced=6 = default**, Conservative=7) — plus an
+  Advanced section for `model_fixed` / `model_range`. Conditional fields show/hide via
+  `syncConditional()` in app.js. Tooltips (`.tip`) on every field.
+- **Results:** plain-language summary line → 4 KPI cards → starting-principal note →
+  results table (wrapped headers, **no horizontal scroll** desktop; `.year-cards` stacked
+  on ≤768px) → Plotly charts (secondary) → Compare-all-models `<details>` (server-rendered
+  7×30 table) → "How it works & why" education `<details>`. Tooltips on every column.
+- **Theme:** `body.light` toggled, persisted in `localStorage('bfc-theme')`; charts re-render.
+- **Shareable URL:** inputs serialize to query params (short keys in `PARAM_MAP`) via
+  `history.replaceState`; on load they prefill + auto-calculate. Share button copies the URL
+  (note: the URL contains the typed inputs).
+- **Offline download:** fetches own assets and inlines CSS/Plotly/calculator/app + the
+  embedded `APP_DATA` into one self-contained `.html` (favicon/fonts degrade gracefully).
 
 ## Updating the data (operational)
 
-The projections depend on data that **does not auto-update**:
-- `true_market_mean.csv` — the **last row's value** is the live starting price
-  for Models 1–4. Append new daily rows to keep it current.
-- `power_law_yearly_prices` (hardcoded in `app.py`) — per-year Middle/Median/
-  Bottom Power Law prices for Models 5–7. Update yearly.
-- `bitcoin_historical_prices.csv` — only consumed by the **unused**
-  `get_bitcoin_ema()`; not needed for current output.
-
-If projections look stale, check those three first.
+Projections depend on **manually maintained** data — they do not auto-update:
+- `true_market_mean.csv` — the **last row's value** is the live starting price for Models 1–4.
+- `power_law_yearly_prices` (in `app.py`) — per-year Middle/Median/Bottom for Models 5–7.
+These are embedded fresh on each page load. A *downloaded* offline copy freezes them at
+download time. If projections look stale, check these two first.
 
 ## Running locally
 
 ```powershell
-# from repo root, with venv\ already present
-venv\Scripts\python.exe app.py        # serves http://127.0.0.1:5000 (debug=True)
+# the original venv\ is broken (points to a removed Python 3.7); use any Python 3.10+
+python -m venv venv314
+venv314\Scripts\python.exe -m pip install flask
+venv314\Scripts\python.exe -c "from app import app; app.run(host='127.0.0.1', port=9900)"
+# then open http://127.0.0.1:9900
 ```
+`FLASK_DEBUG=1` enables the Werkzeug debugger (local only — it allows RCE; never in prod).
 
-`app.run(debug=True)` is for local dev only — never expose the Werkzeug debugger
-publicly. Production should run behind gunicorn/uWSGI with debug off.
+## Git
 
-## Conventions & gotchas
+- `master` = pre-redesign working baseline (commit "Baseline: working app after review fixes…").
+  Roll back with `git reset --hard <that-commit>`.
+- `redesign-option-a` = the client-side redesign described here.
 
-- **Dark theme palette:** background `#020817`, text `#f8fafc`, accent/bitcoin
-  orange `#ff8000` (hover `#b35900`). Charts hardcode these same colors in
-  `app.py`'s `update_layout` calls — keep them in sync with the CSS.
-- **Money/percent parsing:** `clean_numeric_input()` strips `% $ ,` and divides
-  by 100 when `is_percentage=True`. Client-side JS in `scripts.js` adds/removes
-  `%`/`$` formatting on focus/blur and strips it again on submit.
-- **Custom CAGR/withdrawal inputs are `type="text"`**, so their `step`/`min`/`max`
-  attributes are inert. Client validation is cosmetic; the real guard is
-  `validate_inputs()` on the server.
-- **Form is POST-only** — results can't be bookmarked or shared via URL.
-- `years` is defined twice (global `range(0,30)` and a local `range(1,21)` inside
-  `calculate_withdrawal_model`); they are independent.
+## Verification (do this after touching the math or render path)
 
-## Recently addressed (June 2026 review)
+1. **Math parity (critical):** regenerate the Python ground truth with `_parity_gen.py`
+   against the *old* server code, then `node _parity_check.js` compares `calculator.js`
+   output cell-for-cell. Must print `ALL SCENARIOS MATCH` (10 scenarios, ~2,760 cells).
+   In-browser, load a scenario via URL (e.g. `/?btc=5&model=6&year=2026&fixed=no&wm=default`)
+   and confirm row 1 = `2026 · 48.8% · $144,336 · 10.0% · $236,680 · $72,168 · $649,512 · 4.50000000 · $721,680`.
+2. **Functional:** URL prefill + auto-calc; conditional fields; model cards; CSV export;
+   theme persists; offline download builds a file that calculates with no network.
+3. **Visual:** playwright at 1440px and 390px — header/logo alignment, KPIs, table (desktop)
+   vs stacked cards (mobile, no horizontal scroll), light + dark.
+4. Browser console must be clean (0 errors/warnings).
 
-- Deduplicated `scripts.js` (was ~50% copy-pasted; visit ping/export listeners
-  were double-registered).
-- Removed dead `get_bitcoin_ema()` + `bitcoin_historical_prices.csv`, dropped
-  unused `pandas` from requirements.
-- Pinned Plotly to `2.35.2` (was `plotly-latest` → frozen deprecated v1.58.5),
-  removed the duplicate slim jQuery, matched Bootstrap CSS/JS at 4.5.2.
-- Wrapped the top models table in `table-responsive` for mobile.
-- Added server-side `validate_inputs()` so empty/bad custom fields show a
-  friendly alert instead of a 500; made `debug` opt-in via `FLASK_DEBUG`.
-- Added the optional inflation adjustment, the plain-language summary card, and
-  depletion-year highlighting.
+## Working agreements
 
-## Still open / ideas
-
-- No currency choice (USD only), no shareable result URLs.
-- `power_law_yearly_prices` + `true_market_mean.csv` are still manually
-  maintained — consider fetching live data.
-- No automated tests committed (the review used an ad-hoc Flask test-client
-  harness; consider adding `pytest` cases that lock the model output hashes).
-
-## Working agreements for this repo
-
-- Keep changes **surgical** and match the existing style; this is a small,
-  single-author project, not an enterprise codebase.
-- Preserve the financial-model math unless a change is explicitly requested and
-  verified — these numbers are the product. Diff before/after outputs when you
-  touch `calculate_*`, the withdrawal loop, or the `models`/price dicts.
-- When editing `app.py` chart code, keep colors consistent with `styles.css`.
-- There is **no test suite and no git history** here. Verify changes by running
-  the app and checking a known scenario end-to-end.
+- Keep changes **surgical** and match existing style; this is a small, single-author project.
+- **Never change the model math** unless explicitly asked — and if you do, re-run the parity
+  check before sign-off.
+- There is no automated test suite committed; the parity harness (`_parity_*`, gitignored) is
+  the safety net. Verify by running the app, not by assertion.
