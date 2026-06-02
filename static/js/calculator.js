@@ -7,6 +7,11 @@
 (function (global) {
   'use strict';
 
+  // Always project a full 30 years forward from the current year, i.e. through
+  // current_year + 30 inclusive (31 yearly rows). Model arrays hold 30 values;
+  // the final year reuses the last value (the curves have flattened by then).
+  var HORIZON = 31;
+
   // ---- numeric parsing (mirrors clean_numeric_input in app.py) ----
   function cleanNumericInput(value, isPercentage) {
     if (value === null || value === undefined) return null;
@@ -55,8 +60,8 @@
     for (var i = 0; i < n; i++) arr.push(initialRate * Math.pow(adjustedDecay, i));
     arr = arr.map(function (p) { return Math.max(round4(p), finalRate); });
     var finalDec = round4(finalRate);
-    for (var j = 0; j < 10; j++) arr.push(finalDec);
-    return arr; // length 30
+    while (arr.length < HORIZON) arr.push(finalDec);
+    return arr; // length HORIZON
   }
 
   /*
@@ -113,18 +118,19 @@
       var mx = cleanNumericInput(inputs.maxCustomModelRange, true);
       var mn = cleanNumericInput(inputs.minCustomModelRange, true);
       if (mx !== null && mn !== null && mx < mn) mn = mx;
-      cagrs = calculateCagrRange(mx, mn, 30);
+      cagrs = calculateCagrRange(mx, mn, HORIZON);
     } else {
-      cagrs = new Array(30).fill(0);
+      cagrs = new Array(HORIZON).fill(0);
     }
 
     var yearOffset = startYear - data.currentYear;
     var rows = [];
     var totalWithdrawn = 0, totalReal = 0, depletionYear = null, firstW = null, firstReal = null;
     var withdrawalCount = 0, peakPrice = startingPrice;
+    var nearTermSum = 0, nearTermCount = 0;   // first 10 drawdown years (realistic average)
 
-    for (var i = 0; i < 30; i++) {
-      var cagr = cagrs[i];
+    for (var i = 0; i < HORIZON; i++) {
+      var cagr = i < cagrs.length ? cagrs[i] : cagrs[cagrs.length - 1];
       modeledPrice += modeledPrice * cagr;
       var portfolioReturn = remaining * cagr;
 
@@ -167,6 +173,7 @@
         totalWithdrawn += withdrawalAmount;
         totalReal += withdrawalReal;
         withdrawalCount++;
+        if (nearTermCount < 10) { nearTermSum += withdrawalAmount; nearTermCount++; }
         if (firstW === null) { firstW = withdrawalAmount; firstReal = withdrawalReal; }
       }
 
@@ -198,14 +205,15 @@
       firstWithdrawalReal: firstReal !== null ? fmtMoney(firstReal) : null,
       totalWithdrawn: fmtMoney(totalWithdrawn),
       totalWithdrawnReal: inflation ? fmtMoney(totalReal) : null,
-      finalYear: data.currentYear + 29,
+      finalYear: data.currentYear + (HORIZON - 1),
       endingPrincipal: finalRow.remainingPrincipal,
       endingBtc: finalRow.remainingBtc,
       depletionYear: depletionYear,
       inflation: inflation,
       startingPrice: fmtMoney(startingPrice),
       startingPrincipal: fmtMoney(startingPrincipal),
-      avgWithdrawal: fmtMoney(withdrawalCount ? totalWithdrawn / withdrawalCount : 0),
+      avgWithdrawal: fmtMoney(nearTermCount ? nearTermSum / nearTermCount : 0),
+      avgWithdrawalYears: nearTermCount,
       endingValue: finalRow.remainingPrincipal,
       peakPrice: fmtMoney(peakPrice)
     };

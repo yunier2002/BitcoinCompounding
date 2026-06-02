@@ -178,7 +178,8 @@
     var kpis = [
       { cls: 'accent', label: 'First-year withdrawal', value: s.firstWithdrawal,
         meta: 'in ' + s.withdrawalYear + (s.firstWithdrawalReal ? ' &middot; ' + s.firstWithdrawalReal + " today" : '') },
-      { cls: '', label: 'Avg annual withdrawal', value: s.avgWithdrawal, meta: 'average across drawdown years' },
+      { cls: '', label: 'Avg yearly withdrawal', value: s.avgWithdrawal,
+        meta: 'first ' + (s.avgWithdrawalYears || 0) + ' drawdown years (near-term)' },
       { cls: '', label: 'Total withdrawn', value: s.totalWithdrawn,
         meta: s.withdrawalYear + '–' + s.finalYear + (s.totalWithdrawnReal ? ' &middot; ' + s.totalWithdrawnReal + " today" : '') },
       s.depletionYear
