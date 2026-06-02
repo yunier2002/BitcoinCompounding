@@ -332,7 +332,10 @@ input[type=number] { -moz-appearance: textfield; }
 
 /* Table (desktop) — wraps headers, no horizontal scroll */
 .table-card { padding: 20px; }
-.results-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 14px; table-layout: fixed; }
+/* content-based widths so large numbers never bleed into the next column;
+   wrapper scrolls only in the rare case the values are too wide to fit */
+.results-scroll { overflow-x: auto; margin-top: 14px; }
+.results-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; table-layout: auto; }
 .results-table thead th {
   text-align: center; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.02em;
   color: var(--muted); font-weight: 700; padding: 9px 7px; border-bottom: 1px solid var(--border);
@@ -443,7 +446,7 @@ footer .lightning {
 }
 @media (max-width: 768px) {
   .kpis { grid-template-columns: repeat(2, 1fr); }
-  .results-table { display: none; }
+  .results-scroll { display: none; }
   .year-cards { display: flex; }
   .topbar { padding: 10px 14px; gap: 10px; flex-wrap: wrap; }
   .topbar .tagline { display: none; }
