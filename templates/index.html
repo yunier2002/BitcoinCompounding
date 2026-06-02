@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bitcoin FIRE Calculator</title>
   <meta name="description" content="Free, private Bitcoin retirement calculator. Model how much you can withdraw from your BTC stack and how long it lasts — runs entirely in your browser, nothing is stored." />
-  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/png" />
+  <link rel="icon" href="{{ logo_uri }}" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
 <body>
 
 <header class="topbar">
-  <img src="{{ url_for('static', filename='favicon.png') }}" alt="Bitcoin FIRE logo" class="logo" />
+  <img src="{{ logo_uri }}" alt="Bitcoin FIRE logo" class="logo" />
   <div class="brand-text">
     <h1><a href="/">Bitcoin <span class="accent">FIRE</span> Calculator</a></h1>
     <span class="tagline">Financial Independence, Retire Early — on a Bitcoin stack</span>
@@ -225,7 +225,7 @@
   <section class="results" id="results" aria-live="polite">
     <p class="summary-line" id="summaryLine"></p>
     <div class="kpis" id="kpis"></div>
-    <p class="starting-note" id="startingNote"></p>
+    <div class="starting-note" id="startingNote"></div>
 
     <div class="card table-card">
       <div class="section-head">

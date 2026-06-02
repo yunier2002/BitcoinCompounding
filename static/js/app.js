@@ -342,30 +342,16 @@
     var s = document.querySelector('script[src*="' + rel + '"]') || document.querySelector('link[href*="' + rel + '"]');
     return s ? (s.src || s.href) : rel;
   }
-  function fetchDataUrl(u) {
-    return fetch(u).then(function (r) { return r.blob(); }).then(function (b) {
-      return new Promise(function (res) {
-        var fr = new FileReader();
-        fr.onload = function () { res(fr.result); };
-        fr.readAsDataURL(b);
-      });
-    });
-  }
 
   function downloadOffline(btn) {
     btn.disabled = true; toast('Building offline copy…');
-    var calcUrl = assetUrl('calculator.js'), appUrl = assetUrl('app.js'),
-        cssUrl = assetUrl('styles.css'), plotlyUrl = assetUrl('plotly-2.35.2.min.js'),
-        faviconUrl = assetUrl('favicon.png');
-    var texts = Promise.all([calcUrl, appUrl, cssUrl, plotlyUrl].map(function (u) {
-      return fetch(u).then(function (r) { return r.text(); });
-    }));
-    Promise.all([texts, fetchDataUrl(faviconUrl)]).then(function (out) {
-      var parts = out[0], favicon = out[1];
+    // The logo is already a baked-in data URI (server-side), so we only need the
+    // CSS/JS assets. Each inlined block escapes "</script>"/"</style>" and uses a
+    // replacement FUNCTION so "$" in minified Plotly isn't read as a substitution.
+    var urls = ['calculator.js', 'app.js', 'styles.css', 'plotly-2.35.2.min.js'].map(assetUrl);
+    Promise.all(urls.map(function (u) { return fetch(u).then(function (r) { return r.text(); }); }))
+      .then(function (parts) {
       var calc = parts[0], appjs = parts[1], css = parts[2], plotly = parts[3];
-      // Escape any "</script>" inside inlined JS so it can't close the host <script>.
-      // Use REPLACEMENT FUNCTIONS so "$" inside minified code isn't treated as a
-      // substitution pattern (Plotly contains many "$" sequences).
       function jsBlock(src) { return '<script>' + src.replace(/<\/script/gi, '<\\/script') + '<\/script>'; }
       function cssBlock(src) { return '<style>' + src.replace(/<\/style/gi, '<\\/style') + '<\/style>'; }
       var html = document.documentElement.outerHTML
@@ -373,10 +359,6 @@
         .replace(/<script[^>]*plotly-2\.35\.2\.min\.js[^>]*><\/script>/, function () { return jsBlock(plotly); })
         .replace(/<script[^>]*calculator\.js[^>]*><\/script>/, function () { return jsBlock(calc); })
         .replace(/<script[^>]*app\.js[^>]*><\/script>/, function () { return jsBlock(appjs); });
-      // Inline the logo (favicon link + header img). Robust to relative OR absolute
-      // URLs: replace the whole src/href value, not just a path substring.
-      html = html.replace(/(<(?:img|link)\b[^>]*\b(?:src|href)=")[^"]*favicon\.png[^"]*(")/gi,
-        function (m, pre, post) { return pre + favicon + post; });
       var blob = new Blob(['<!DOCTYPE html>\n' + html], { type: 'text/html' });
       var link = document.createElement('a');
       link.href = URL.createObjectURL(blob);

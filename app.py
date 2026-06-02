@@ -1,10 +1,26 @@
 import os
 import json
 import csv
+import base64
 from datetime import datetime
 from flask import Flask, render_template
 
 app = Flask(__name__)
+
+
+def _load_logo_uri():
+    """Base64 data URI for the logo, baked into the page so it always renders —
+    online AND in the self-contained offline download — with no runtime fetch."""
+    for path in ('static/logo.png', 'static/favicon.png'):
+        try:
+            with open(path, 'rb') as f:
+                return 'data:image/png;base64,' + base64.b64encode(f.read()).decode('ascii')
+        except OSError:
+            continue
+    return ''
+
+
+LOGO_URI = _load_logo_uri()
 
 
 def get_latest_true_market_mean():
@@ -96,6 +112,7 @@ def index():
         last_year=last_year,
         true_market_mean_starting_price=true_market_mean_starting_price,
         asset_version=static_version(),
+        logo_uri=LOGO_URI,
     )
 
 
