@@ -277,8 +277,27 @@ input[type=number] { -moz-appearance: textfield; }
 .summary-line strong { color: var(--accent); font-weight: 700; }
 .summary-line.warn { border-left-color: var(--warning); }
 .summary-line.warn strong { color: var(--warning); }
-.starting-note { font-size: 0.8rem; color: var(--muted); margin: -8px 2px 0; }
-.starting-note strong { color: var(--text); }
+/* Starting-point card */
+.starting-note {
+  display: flex; align-items: center; gap: 14px; margin: -6px 0 0;
+  padding: 14px 18px; background: linear-gradient(135deg, rgba(255,128,0,0.10), rgba(255,128,0,0.02));
+  border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius);
+}
+.starting-note .sc-icon {
+  font-size: 1.5rem; color: var(--accent); line-height: 1; flex-shrink: 0;
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50%;
+  background: rgba(255,128,0,0.08);
+}
+.starting-note .sc-body { min-width: 0; }
+.starting-note .sc-label {
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700;
+}
+.starting-note .sc-value { font-size: 1.15rem; font-weight: 800; color: var(--text); letter-spacing: -0.01em; }
+.starting-note .sc-mult { font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+.starting-note .sc-why { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+.starting-note .sc-why strong { color: var(--text); }
+.starting-note .sc-link { font-weight: 600; white-space: nowrap; }
 
 /* KPI cards */
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -329,7 +348,15 @@ input[type=number] { -moz-appearance: textfield; }
 .results-table tbody td:first-child { font-weight: 700; }
 .results-table tr.depleted td { background: var(--danger-bg); color: var(--danger); font-weight: 600; }
 .results-table tr.depleted td:first-child::before { content: "\26A0  "; }
-.col-th .th-tip { font-size: 0.6rem; opacity: 0.7; }
+/* narrow year column so it doesn't leave a gap before CAGR */
+.results-table th:first-child, .results-table td:first-child { width: 48px; }
+.results-table thead th.has-tip { cursor: help; }
+.results-table thead th .th-label { display: inline; }
+.results-table thead th.has-tip .th-label {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  text-underline-offset: 3px;
+}
 
 /* Stacked per-year cards (mobile) */
 .year-cards { display: none; flex-direction: column; gap: 10px; margin-top: 14px; }

@@ -134,8 +134,9 @@
   function renderTable(rows, hasInflation) {
     var cols = activeCols(hasInflation);
     var head = '<tr>' + cols.map(function (c) {
-      var tip = c.tip ? ' <span class="th-tip" title="' + c.tip + '">&#9432;</span>' : '';
-      return '<th class="col-th">' + c.label + tip + '</th>';
+      var t = c.tip ? ' title="' + c.tip + '"' : '';
+      var cls = 'col-th' + (c.tip ? ' has-tip' : '');
+      return '<th class="' + cls + '"' + t + '><span class="th-label">' + c.label + '</span></th>';
     }).join('') + '</tr>';
     $('resultsHead').innerHTML = head;
 
@@ -190,11 +191,18 @@
     }).join('');
 
     var plModels = { '5': true, '6': true, '7': true };
-    var src = plModels[inputs.modelNumber]
-      ? 'modeled end-of-' + DATA.lastYear + ' Power Law price (' + s.startingPrice + ')'
-      : 'Bitcoin True Market Mean (' + s.startingPrice + ')';
-    $('startingNote').innerHTML = 'Starting principal: <strong>' + s.startingPrincipal +
-      '</strong> &mdash; ' + inputs.bitcoinStack + ' BTC × starting price from ' + src + '.';
+    var isPL = plModels[inputs.modelNumber];
+    var why = isPL
+      ? "Starting price is the <strong>modeled end-of-" + DATA.lastYear + " Power Law price</strong> — not today's volatile spot price."
+      : "Starting price is Bitcoin's <strong>True Market Mean</strong> — a volatility-smoothed fair value, not today's volatile spot price.";
+    $('startingNote').innerHTML =
+      '<div class="sc-icon">&#9678;</div>' +
+      '<div class="sc-body">' +
+        '<div class="sc-label">Starting point</div>' +
+        '<div class="sc-value">' + s.startingPrincipal +
+          ' <span class="sc-mult">= ' + inputs.bitcoinStack + ' BTC &times; ' + s.startingPrice + '</span></div>' +
+        '<div class="sc-why">' + why + ' <a href="#eduPanel" class="sc-link" data-edu>Why this?</a></div>' +
+      '</div>';
 
     $('tableHint').innerHTML = (s.depletionYear ? '⚠ depletes ' + s.depletionYear : 'lasts through ' + s.finalYear) +
       (s.inflation ? ' &middot; inflation-adjusted column shown' : '');
@@ -364,9 +372,11 @@
         .replace(/<link[^>]*styles\.css[^>]*>/, function () { return cssBlock(css); })
         .replace(/<script[^>]*plotly-2\.35\.2\.min\.js[^>]*><\/script>/, function () { return jsBlock(plotly); })
         .replace(/<script[^>]*calculator\.js[^>]*><\/script>/, function () { return jsBlock(calc); })
-        .replace(/<script[^>]*app\.js[^>]*><\/script>/, function () { return jsBlock(appjs); })
-        // inline the logo so the offline copy shows it (favicon + header img)
-        .split('/static/favicon.png').join(favicon);
+        .replace(/<script[^>]*app\.js[^>]*><\/script>/, function () { return jsBlock(appjs); });
+      // Inline the logo (favicon link + header img). Robust to relative OR absolute
+      // URLs: replace the whole src/href value, not just a path substring.
+      html = html.replace(/(<(?:img|link)\b[^>]*\b(?:src|href)=")[^"]*favicon\.png[^"]*(")/gi,
+        function (m, pre, post) { return pre + favicon + post; });
       var blob = new Blob(['<!DOCTYPE html>\n' + html], { type: 'text/html' });
       var link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -409,6 +419,14 @@
     });
 
     $('calcForm').addEventListener('submit', function (e) { e.preventDefault(); runCalculation(); });
+    // "Why this?" in the starting-point card opens + scrolls to the education panel
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('[data-edu]');
+      if (!a) return;
+      e.preventDefault();
+      var edu = $('eduPanel');
+      if (edu) { edu.open = true; edu.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    });
     $('exportBtn').addEventListener('click', exportCsv);
     $('shareBtn').addEventListener('click', function () {
       var copy = navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject();

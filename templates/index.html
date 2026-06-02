@@ -294,13 +294,13 @@
     </details>
 
     <!-- Education -->
-    <details class="panel-details">
+    <details class="panel-details" id="eduPanel">
       <summary>How it works &amp; why <span class="sub">— the models, and why we don't start from today's price</span></summary>
       <div class="details-body">
         <h4>Why not start from today's Bitcoin price?</h4>
         <p>Bitcoin is volatile, so picking a single day's price would skew every projection — start near a cycle top and results look amazing; start near a bottom and they look grim. Instead we start from an <strong>average / fair-value anchor</strong>:</p>
         <ul>
-          <li><strong>CAGR models (1&ndash;4)</strong> start from the <strong>True Market Mean</strong> (currently {{ true_market_mean_starting_price }}) — a value Bitcoin spends about half its time above and half below, smoothing the 4-year bull/bear cycle.</li>
+          <li><strong>CAGR models (1&ndash;4)</strong> start from the <strong>True Market Mean</strong> (currently {{ true_market_mean_starting_price }}) — a value Bitcoin spends about half its time above and half below, smoothing the 4-year bull/bear cycle. See it live on the <a href="https://charts.checkonchain.com/btconchain/unrealised/mvrv_aviv_1/mvrv_aviv_1_light.html" target="_blank" rel="noopener">True Market Mean / AVIV chart</a>.</li>
           <li><strong>Power-Law models (5&ndash;7)</strong> start from a modeled end-of-{{ last_year }} price along Bitcoin's long-term Power Law (Model 5 = Middle ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Middle"]) }}, Model 6 = Median ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Median"]) }}, Model 7 = Bottom ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Bottom"]) }}).</li>
         </ul>
 
