@@ -178,12 +178,14 @@
     var kpis = [
       { cls: 'accent', label: 'First-year withdrawal', value: s.firstWithdrawal,
         meta: 'in ' + s.withdrawalYear + (s.firstWithdrawalReal ? ' &middot; ' + s.firstWithdrawalReal + " today" : '') },
+      { cls: '', label: 'Avg annual withdrawal', value: s.avgWithdrawal, meta: 'average across drawdown years' },
       { cls: '', label: 'Total withdrawn', value: s.totalWithdrawn,
         meta: s.withdrawalYear + '–' + s.finalYear + (s.totalWithdrawnReal ? ' &middot; ' + s.totalWithdrawnReal + " today" : '') },
       s.depletionYear
         ? { cls: 'danger', label: 'Portfolio depletes', value: String(s.depletionYear), meta: 'lower the withdrawal to extend it' }
         : { cls: 'success', label: 'Lasts through', value: String(s.finalYear), meta: runway + ' years of runway' },
-      { cls: '', label: 'Ending stack', value: s.endingBtc + ' BTC', meta: 'residual after final year' }
+      { cls: '', label: 'Ending stack', value: s.endingBtc + ' BTC', meta: 'BTC left after final year' },
+      { cls: '', label: 'Ending value', value: s.endingValue, meta: 'USD left in ' + s.finalYear }
     ];
     $('kpis').innerHTML = kpis.map(function (k) {
       return '<div class="kpi ' + k.cls + '"><div class="kpi-label">' + k.label + '</div>' +
@@ -361,11 +363,17 @@
   }
 
   // ---------- toast ----------
+  var toastTimer = null;
   function toast(msg) {
     var t = $('toast');
     t.textContent = msg; t.classList.add('show');
-    setTimeout(function () { t.classList.remove('show'); }, 2200);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2400);
   }
+
+  // True when running inside a downloaded offline copy (assets are inlined, so
+  // there is no external app.js <script src>). Used to disable re-download.
+  function isOfflineCopy() { return !document.querySelector('script[src*="app.js"]'); }
 
   // ---------- offline download ----------
   function assetUrl(rel) {
@@ -460,8 +468,11 @@
     applyUrlParams();
     runCalculation();
 
-    // anonymous visit ping (no user data), once per session
-    if (!sessionStorage.getItem('visited')) {
+    // In a downloaded offline copy, re-downloading can't work (assets are inlined,
+    // not fetchable) — hide Offline and skip the server ping to avoid a stuck toast.
+    if (isOfflineCopy()) {
+      var db = $('downloadBtn'); if (db) db.style.display = 'none';
+    } else if (!sessionStorage.getItem('visited')) {
       fetch('/increment-visit-count', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
         .then(function (r) { if (r.ok) sessionStorage.setItem('visited', 'true'); }).catch(function () {});
     }

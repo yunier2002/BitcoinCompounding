@@ -121,6 +121,7 @@
     var yearOffset = startYear - data.currentYear;
     var rows = [];
     var totalWithdrawn = 0, totalReal = 0, depletionYear = null, firstW = null, firstReal = null;
+    var withdrawalCount = 0, peakPrice = startingPrice;
 
     for (var i = 0; i < 30; i++) {
       var cagr = cagrs[i];
@@ -161,9 +162,11 @@
       var depleted = remaining <= 0;
       if (depleted && depletionYear === null) depletionYear = data.currentYear + i;
 
+      if (modeledPrice > peakPrice) peakPrice = modeledPrice;
       if (withdrawalAmount) {
         totalWithdrawn += withdrawalAmount;
         totalReal += withdrawalReal;
+        withdrawalCount++;
         if (firstW === null) { firstW = withdrawalAmount; firstReal = withdrawalReal; }
       }
 
@@ -201,7 +204,10 @@
       depletionYear: depletionYear,
       inflation: inflation,
       startingPrice: fmtMoney(startingPrice),
-      startingPrincipal: fmtMoney(startingPrincipal)
+      startingPrincipal: fmtMoney(startingPrincipal),
+      avgWithdrawal: fmtMoney(withdrawalCount ? totalWithdrawn / withdrawalCount : 0),
+      endingValue: finalRow.remainingPrincipal,
+      peakPrice: fmtMoney(peakPrice)
     };
 
     return { rows: rows, summary: summary };
