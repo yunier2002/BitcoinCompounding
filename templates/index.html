@@ -220,20 +220,21 @@
           </div>
         </div>
         <p class="sub-label">Withdrawal limits
-          <span class="tip" data-tip="Optional cap and/or floor on each year's withdrawal, in today's dollars (grows with inflation). Applies to any mode — e.g. 'I only need up to $200k/yr; let the rest keep compounding.'">?</span>
+          <span class="tip" data-tip="Optional floor and/or cap on each year's withdrawal, in today's dollars (grows with inflation). Applies to any mode — e.g. 'I only need up to $200k/yr; let the rest keep compounding.'">?</span>
         </p>
         <div class="row-2">
-          <div class="field">
-            <label for="withdrawal_cap">Max $/yr</label>
-            <div class="input-suffix"><input type="text" id="withdrawal_cap" name="withdrawal_cap" placeholder="No cap" style="padding-left:24px;" /><span class="suffix" style="left:12px;right:auto;">$</span></div>
-            <div class="field-error">Invalid amount.</div>
-          </div>
           <div class="field">
             <label for="withdrawal_floor">Min $/yr</label>
             <div class="input-suffix"><input type="text" id="withdrawal_floor" name="withdrawal_floor" placeholder="No floor" style="padding-left:24px;" /><span class="suffix" style="left:12px;right:auto;">$</span></div>
             <div class="field-error">Invalid amount.</div>
           </div>
+          <div class="field">
+            <label for="withdrawal_cap">Max $/yr</label>
+            <div class="input-suffix"><input type="text" id="withdrawal_cap" name="withdrawal_cap" placeholder="No cap" style="padding-left:24px;" /><span class="suffix" style="left:12px;right:auto;">$</span></div>
+            <div class="field-error">Invalid amount.</div>
+          </div>
         </div>
+        <div class="limits-error hidden" id="limitsError">Max $/yr must be at least Min $/yr.</div>
       </div>
 
       <button class="btn-calc" id="calcBtn" type="submit">Calculate my plan &rarr;</button>

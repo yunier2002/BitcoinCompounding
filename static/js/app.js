@@ -46,6 +46,7 @@
   }
   function clearErrors() {
     document.querySelectorAll('.field.is-invalid').forEach(function (f) { f.classList.remove('is-invalid'); });
+    var le = $('limitsError'); if (le) le.classList.add('hidden');
   }
   function num(v, pct) { return BFC.cleanNumericInput(v, pct); }
 
@@ -77,8 +78,15 @@
 
     if ($('taxes').value && num($('taxes').value, true) === null) { markField($('taxes'), true); ok = false; }
     if ($('inflation').value && num($('inflation').value, true) === null) { markField($('inflation'), true); ok = false; }
-    if ($('withdrawal_cap').value && num($('withdrawal_cap').value, false) === null) { markField($('withdrawal_cap'), true); ok = false; }
-    if ($('withdrawal_floor').value && num($('withdrawal_floor').value, false) === null) { markField($('withdrawal_floor'), true); ok = false; }
+    var capV = num($('withdrawal_cap').value, false);
+    var floorV = num($('withdrawal_floor').value, false);
+    if ($('withdrawal_cap').value && capV === null) { markField($('withdrawal_cap'), true); ok = false; }
+    if ($('withdrawal_floor').value && floorV === null) { markField($('withdrawal_floor'), true); ok = false; }
+    if (capV !== null && floorV !== null && capV < floorV) {
+      markField($('withdrawal_cap'), true); markField($('withdrawal_floor'), true);
+      $('limitsError').classList.remove('hidden');
+      ok = false;
+    }
     return ok;
   }
 
@@ -451,6 +459,8 @@
 
     $('calcForm').addEventListener('submit', function (e) { e.preventDefault(); runCalculation(); });
     $('usd_real').addEventListener('change', runCalculation);
+    $('withdrawal_cap').addEventListener('change', runCalculation);
+    $('withdrawal_floor').addEventListener('change', runCalculation);
     // "Why this?" in the starting-point card opens + scrolls to the education panel
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('[data-edu]');
