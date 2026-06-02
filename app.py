@@ -73,7 +73,7 @@ def build_app_data():
     }
 
 
-@app.route('/')
+@app.route('/', methods=['GET', 'POST'])
 def index():
     tmm = get_latest_true_market_mean()
     true_market_mean_starting_price = f"${tmm:,.0f}" if tmm is not None else "N/A"

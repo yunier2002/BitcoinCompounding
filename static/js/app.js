@@ -334,20 +334,39 @@
     var s = document.querySelector('script[src*="' + rel + '"]') || document.querySelector('link[href*="' + rel + '"]');
     return s ? (s.src || s.href) : rel;
   }
+  function fetchDataUrl(u) {
+    return fetch(u).then(function (r) { return r.blob(); }).then(function (b) {
+      return new Promise(function (res) {
+        var fr = new FileReader();
+        fr.onload = function () { res(fr.result); };
+        fr.readAsDataURL(b);
+      });
+    });
+  }
+
   function downloadOffline(btn) {
     btn.disabled = true; toast('Building offline copy…');
     var calcUrl = assetUrl('calculator.js'), appUrl = assetUrl('app.js'),
-        cssUrl = assetUrl('styles.css'), plotlyUrl = assetUrl('plotly-2.35.2.min.js');
-    Promise.all([calcUrl, appUrl, cssUrl, plotlyUrl].map(function (u) {
+        cssUrl = assetUrl('styles.css'), plotlyUrl = assetUrl('plotly-2.35.2.min.js'),
+        faviconUrl = assetUrl('favicon.png');
+    var texts = Promise.all([calcUrl, appUrl, cssUrl, plotlyUrl].map(function (u) {
       return fetch(u).then(function (r) { return r.text(); });
-    })).then(function (parts) {
+    }));
+    Promise.all([texts, fetchDataUrl(faviconUrl)]).then(function (out) {
+      var parts = out[0], favicon = out[1];
       var calc = parts[0], appjs = parts[1], css = parts[2], plotly = parts[3];
+      // Escape any "</script>" inside inlined JS so it can't close the host <script>.
+      // Use REPLACEMENT FUNCTIONS so "$" inside minified code isn't treated as a
+      // substitution pattern (Plotly contains many "$" sequences).
+      function jsBlock(src) { return '<script>' + src.replace(/<\/script/gi, '<\\/script') + '<\/script>'; }
+      function cssBlock(src) { return '<style>' + src.replace(/<\/style/gi, '<\\/style') + '<\/style>'; }
       var html = document.documentElement.outerHTML
-        // strip external/linked assets; we inline them below
-        .replace(/<link[^>]*styles\.css[^>]*>/, '<style>' + css + '</style>')
-        .replace(/<script[^>]*plotly-2\.35\.2\.min\.js[^>]*><\/script>/, '<script>' + plotly + '<\/script>')
-        .replace(/<script[^>]*calculator\.js[^>]*><\/script>/, '<script>' + calc + '<\/script>')
-        .replace(/<script[^>]*app\.js[^>]*><\/script>/, '<script>' + appjs + '<\/script>');
+        .replace(/<link[^>]*styles\.css[^>]*>/, function () { return cssBlock(css); })
+        .replace(/<script[^>]*plotly-2\.35\.2\.min\.js[^>]*><\/script>/, function () { return jsBlock(plotly); })
+        .replace(/<script[^>]*calculator\.js[^>]*><\/script>/, function () { return jsBlock(calc); })
+        .replace(/<script[^>]*app\.js[^>]*><\/script>/, function () { return jsBlock(appjs); })
+        // inline the logo so the offline copy shows it (favicon + header img)
+        .split('/static/favicon.png').join(favicon);
       var blob = new Blob(['<!DOCTYPE html>\n' + html], { type: 'text/html' });
       var link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
