@@ -458,9 +458,16 @@
     });
 
     $('calcForm').addEventListener('submit', function (e) { e.preventDefault(); runCalculation(); });
-    $('usd_real').addEventListener('change', runCalculation);
-    $('withdrawal_cap').addEventListener('change', runCalculation);
-    $('withdrawal_floor').addEventListener('change', runCalculation);
+    // Recalculate when any field is committed (text blur, select/checkbox change).
+    $('calcForm').addEventListener('change', function () { runCalculation(); });
+    // Clear a field's red error as soon as the user edits it (re-validated on calc).
+    $('calcForm').addEventListener('input', function (e) {
+      var f = e.target.closest && e.target.closest('.field');
+      if (f) f.classList.remove('is-invalid');
+      if (e.target.id === 'withdrawal_cap' || e.target.id === 'withdrawal_floor') {
+        var le = $('limitsError'); if (le) le.classList.add('hidden');
+      }
+    });
     // "Why this?" in the starting-point card opens + scrolls to the education panel
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('[data-edu]');
