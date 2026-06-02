@@ -334,11 +334,11 @@ input[type=number] { -moz-appearance: textfield; }
 .table-card { padding: 20px; }
 .results-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 14px; table-layout: fixed; }
 .results-table thead th {
-  text-align: right; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.02em;
+  text-align: center; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.02em;
   color: var(--muted); font-weight: 700; padding: 9px 7px; border-bottom: 1px solid var(--border);
   white-space: normal; vertical-align: bottom; line-height: 1.2;
 }
-.results-table thead th:first-child, .results-table tbody td:first-child { text-align: left; }
+.results-table tbody td:first-child { text-align: left; }
 .results-table tbody td {
   text-align: right; padding: 9px 7px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   white-space: nowrap; font-variant-numeric: tabular-nums;

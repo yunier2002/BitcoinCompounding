@@ -60,6 +60,16 @@ withdrawal_percentage_models = {
 }
 
 
+def static_version():
+    """A cache-busting token that changes whenever the JS/CSS changes, so browsers
+    never serve a stale app.js/styles.css after a deploy."""
+    paths = ['static/js/app.js', 'static/js/calculator.js', 'static/css/styles.css']
+    try:
+        return str(int(max(os.path.getmtime(p) for p in paths)))
+    except OSError:
+        return '1'
+
+
 def build_app_data():
     """Constants the browser needs to run the calculation entirely client-side.
     Embedded fresh on every page load (so True Market Mean / Power Law stay current)."""
@@ -85,6 +95,7 @@ def index():
         current_year=current_year,
         last_year=last_year,
         true_market_mean_starting_price=true_market_mean_starting_price,
+        asset_version=static_version(),
     )
 
 

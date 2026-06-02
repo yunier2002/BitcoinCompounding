@@ -9,13 +9,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v={{ asset_version }}" />
   <script src="{{ url_for('static', filename='js/plotly-2.35.2.min.js') }}" charset="utf-8"></script>
   <script>
     window.APP_DATA = {{ app_data_json | safe }};
   </script>
-  <script src="{{ url_for('static', filename='js/calculator.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/calculator.js') }}?v={{ asset_version }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v={{ asset_version }}" defer></script>
 </head>
 <body>
 
