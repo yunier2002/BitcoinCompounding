@@ -5,22 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bitcoin FIRE Calculator</title>
   <meta name="description" content="Free, private Bitcoin retirement calculator. Model how much you can withdraw from your BTC stack and how long it lasts — runs entirely in your browser, nothing is stored." />
-  <link rel="icon" href="{{ logo_uri }}" type="image/png" />
+  <link rel="icon" href="/static/logo.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v={{ asset_version }}" />
-  <script src="{{ url_for('static', filename='js/plotly-2.35.2.min.js') }}" charset="utf-8"></script>
-  <script>
-    window.APP_DATA = {{ app_data_json | safe }};
-  </script>
-  <script src="{{ url_for('static', filename='js/calculator.js') }}?v={{ asset_version }}"></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v={{ asset_version }}" defer></script>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="/static/js/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <script src="/static/js/refdata.js"></script>
+  <script src="/static/js/calculator.js"></script>
+  <script src="/static/js/app.js" defer></script>
 </head>
 <body>
 
 <header class="topbar">
-  <img src="{{ logo_uri }}" alt="Bitcoin FIRE logo" class="logo" />
+  <img src="/static/logo.png" alt="Bitcoin FIRE logo" class="logo" />
   <div class="brand-text">
     <h1><a href="/">Bitcoin <span class="accent">FIRE</span> Calculator</a></h1>
     <span class="tagline">Financial Independence, Retire Early — on a Bitcoin stack</span>
@@ -35,7 +33,7 @@
           <li>The whole calculation happens on your device — your BTC amount is never sent to any server and nothing is logged.</li>
           <li>Prefer extra privacy? Enter <strong>1 BTC</strong>, then multiply the results by your real stack size.</li>
           <li>A shared link contains the numbers you typed — share with that in mind.</li>
-          <li>Use <em>Download offline</em> to save a self-contained copy you can run with no internet.</li>
+          <li>Use <em>Offline</em> to save a self-contained copy you can run with no internet.</li>
         </ul>
       </div>
     </span>
@@ -61,7 +59,7 @@
 
   <!-- ===== Input panel ===== -->
   <aside class="card panel">
-    <form id="calcForm" method="get" action="/" autocomplete="off">
+    <form id="calcForm" autocomplete="off">
       <h2>Build your plan</h2>
       <p class="panel-sub">Sensible defaults are pre-filled — tweak as you like.</p>
 
@@ -84,11 +82,7 @@
             Withdrawal Starting Year
             <span class="tip" data-tip="The year you begin spending from your stack. Years before this keep compounding untouched.">?</span>
           </label>
-          <select id="withdrawal_starting_year" name="withdrawal_starting_year">
-            {% for year in range(current_year, current_year + 30) %}
-            <option value="{{ year }}">{{ year }}</option>
-            {% endfor %}
-          </select>
+          <select id="withdrawal_starting_year" name="withdrawal_starting_year"></select>
         </div>
       </div>
 
@@ -307,16 +301,7 @@
                 <th class="cat-pl">Model 5</th><th class="cat-pl">Model 6</th><th class="cat-pl">Model 7</th>
               </tr>
             </thead>
-            <tbody>
-              {% for i in range(30) %}
-              <tr>
-                <td>{{ current_year + i }}</td>
-                {% for m in range(1, 8) %}
-                <td>{{ (models[m][i] * 100) | round(1) }}%</td>
-                {% endfor %}
-              </tr>
-              {% endfor %}
-            </tbody>
+            <tbody id="compareBody"></tbody>
           </table>
         </div>
       </div>
@@ -329,8 +314,8 @@
         <h4>Why not start from today's Bitcoin price?</h4>
         <p>Bitcoin is volatile, so picking a single day's price would skew every projection — start near a cycle top and results look amazing; start near a bottom and they look grim. Instead we start from an <strong>average / fair-value anchor</strong>:</p>
         <ul>
-          <li><strong>CAGR models (1&ndash;4)</strong> start from the <strong>True Market Mean</strong> (currently {{ true_market_mean_starting_price }}) — a value Bitcoin spends about half its time above and half below, smoothing the 4-year bull/bear cycle. See it live on the <a href="https://charts.checkonchain.com/btconchain/unrealised/mvrv_aviv_1/mvrv_aviv_1_light.html" target="_blank" rel="noopener">True Market Mean / AVIV chart</a>.</li>
-          <li><strong>Power-Law models (5&ndash;7)</strong> start from a modeled end-of-{{ last_year }} price along Bitcoin's long-term Power Law (Model 5 = Middle ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Middle"]) }}, Model 6 = Median ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Median"]) }}, Model 7 = Bottom ${{ "{:,.0f}".format(power_law_yearly_prices[last_year|string]["Bottom"]) }}).</li>
+          <li><strong>CAGR models (1&ndash;4)</strong> start from the <strong>True Market Mean</strong> (currently <span id="edu-tmm">…</span>) — a value Bitcoin spends about half its time above and half below, smoothing the 4-year bull/bear cycle. See it live on the <a href="https://charts.checkonchain.com/btconchain/unrealised/mvrv_aviv_1/mvrv_aviv_1_light.html" target="_blank" rel="noopener">True Market Mean / AVIV chart</a>.</li>
+          <li><strong>Power-Law models (5&ndash;7)</strong> start from a modeled end-of-<span id="edu-lastyear">…</span> price along Bitcoin's long-term Power Law (Model 5 = Middle <span id="edu-pl-middle">…</span>, Model 6 = Median <span id="edu-pl-median">…</span>, Model 7 = Bottom <span id="edu-pl-bottom">…</span>).</li>
         </ul>
 
         <h4>Why CAGR instead of yearly returns?</h4>
@@ -346,13 +331,22 @@
 </main>
 
 <footer>
-  <div>Copyright &copy; {{ current_year }} — With &#10084;&#65039; by
+  <div>Copyright &copy; <span id="footer-year">…</span> — With &#10084;&#65039; by
     <a href="https://twitter.com/bitcoinhornet" target="_blank" rel="noopener">@bitcoinhornet</a>
   </div>
   <div class="lightning">&#9889; bitcoinhornet@getalby.com</div>
 </footer>
 
 <div class="toast" id="toast"></div>
+
+<!-- Vercel Web Analytics (replaces the old visit counter). Loaded only on the deployed HTTPS
+     site so localhost/offline don't 404. Enable Analytics in the Vercel project dashboard. -->
+<script>
+  if (location.protocol === 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    var _va = document.createElement('script'); _va.defer = true; _va.src = '/_vercel/insights/script.js';
+    document.head.appendChild(_va);
+  }
+</script>
 
 </body>
 </html>

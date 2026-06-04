@@ -1,11 +1,28 @@
 /* app.js — UI wiring & rendering for the Bitcoin FIRE Calculator.
-   Calculation lives in calculator.js (window.BFC); data in window.APP_DATA. */
+   Math lives in calculator.js (window.BFC); static model data in refdata.js
+   (window.BFC_REFDATA); the volatile True Market Mean comes from /api/data with a
+   last-known fallback. */
 (function () {
   'use strict';
 
-  var DATA = window.APP_DATA;
   var $ = function (id) { return document.getElementById(id); };
   var lastResult = null;
+
+  var REF = window.BFC_REFDATA || { models: {}, powerLawYearlyPrices: {}, defaultWithdrawalModel: [], fallback: { trueMarketMean: 78024 } };
+  // Inside a downloaded offline copy, the volatile value is baked in (no network).
+  var OFFLINE = window.BFC_OFFLINE_DATA || null;
+  var vol = { tmm: (OFFLINE && OFFLINE.trueMarketMean) || REF.fallback.trueMarketMean };
+  // currentYear comes from the client clock — always correct, no rebuild ever needed.
+  function buildData() {
+    var cy = new Date().getFullYear();
+    return {
+      currentYear: cy, lastYear: cy - 1,
+      trueMarketMean: vol.tmm,
+      models: REF.models, powerLawYearlyPrices: REF.powerLawYearlyPrices,
+      defaultWithdrawalModel: REF.defaultWithdrawalModel
+    };
+  }
+  var DATA = buildData();
 
   // input id -> short URL param key
   var PARAM_MAP = {
@@ -400,22 +417,34 @@
     return s ? (s.src || s.href) : rel;
   }
 
+  function blobToDataUri(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  }
   function downloadOffline(btn) {
     btn.disabled = true; toast('Building offline copy…');
-    // The logo is already a baked-in data URI (server-side), so we only need the
-    // CSS/JS assets. Each inlined block escapes "</script>"/"</style>" and uses a
-    // replacement FUNCTION so "$" in minified Plotly isn't read as a substitution.
-    var urls = ['calculator.js', 'app.js', 'styles.css', 'plotly-2.35.2.min.js'].map(assetUrl);
-    Promise.all(urls.map(function (u) { return fetch(u).then(function (r) { return r.text(); }); }))
-      .then(function (parts) {
-      var calc = parts[0], appjs = parts[1], css = parts[2], plotly = parts[3];
+    var urls = ['refdata.js', 'calculator.js', 'app.js', 'styles.css', 'plotly-2.35.2.min.js'].map(assetUrl);
+    Promise.all([
+      Promise.all(urls.map(function (u) { return fetch(u).then(function (r) { return r.text(); }); })),
+      fetch('/static/logo.png').then(function (r) { return r.blob(); }).then(blobToDataUri).catch(function () { return null; })
+    ]).then(function (res) {
+      var parts = res[0], logoData = res[1];
+      var ref = parts[0], calc = parts[1], appjs = parts[2], css = parts[3], plotly = parts[4];
       function jsBlock(src) { return '<script>' + src.replace(/<\/script/gi, '<\\/script') + '<\/script>'; }
       function cssBlock(src) { return '<style>' + src.replace(/<\/style/gi, '<\\/style') + '<\/style>'; }
+      // Bake the current True Market Mean so the offline copy never tries (and fails) to fetch.
+      var baked = '<script>window.BFC_OFFLINE_DATA = ' + JSON.stringify({ trueMarketMean: vol.tmm }) + ';<\/script>';
       var html = document.documentElement.outerHTML
         .replace(/<link[^>]*styles\.css[^>]*>/, function () { return cssBlock(css); })
         .replace(/<script[^>]*plotly-2\.35\.2\.min\.js[^>]*><\/script>/, function () { return jsBlock(plotly); })
+        .replace(/<script[^>]*refdata\.js[^>]*><\/script>/, function () { return baked + jsBlock(ref); })
         .replace(/<script[^>]*calculator\.js[^>]*><\/script>/, function () { return jsBlock(calc); })
         .replace(/<script[^>]*app\.js[^>]*><\/script>/, function () { return jsBlock(appjs); });
+      if (logoData) html = html.split('/static/logo.png').join(logoData);   // inline the logo
       var blob = new Blob(['<!DOCTYPE html>\n' + html], { type: 'text/html' });
       var link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -426,6 +455,57 @@
     }).catch(function () {
       toast('Could not build the offline copy.');
     }).finally(function () { btn.disabled = false; });
+  }
+
+  // ---------- dynamic UI populated from DATA (stays correct with no rebuild) ----------
+  function fmtUsd(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+  function populateYearDropdown() {
+    var sel = $('withdrawal_starting_year'); if (!sel) return;
+    var cur = sel.value, html = '';
+    for (var y = DATA.currentYear; y < DATA.currentYear + 30; y++) html += '<option value="' + y + '">' + y + '</option>';
+    sel.innerHTML = html;
+    if (cur) sel.value = cur;
+  }
+  function populateCompareTable() {
+    var tb = $('compareBody'); if (!tb) return;
+    var html = '';
+    for (var i = 0; i < 30; i++) {
+      html += '<tr><td>' + (DATA.currentYear + i) + '</td>';
+      for (var m = 1; m <= 7; m++) {
+        var arr = DATA.models[String(m)] || [];
+        html += '<td>' + (arr[i] != null ? (arr[i] * 100).toFixed(1) : '0.0') + '%</td>';
+      }
+      html += '</tr>';
+    }
+    tb.innerHTML = html;
+  }
+  function populateStaticText() {
+    var plp = DATA.powerLawYearlyPrices[String(DATA.lastYear)] || {};
+    var set = function (id, v) { var el = $(id); if (el) el.textContent = v; };
+    set('edu-tmm', DATA.trueMarketMean ? fmtUsd(DATA.trueMarketMean) : 'N/A');
+    set('edu-lastyear', DATA.lastYear);
+    set('edu-pl-middle', plp.Middle ? fmtUsd(plp.Middle) : '—');
+    set('edu-pl-median', plp.Median ? fmtUsd(plp.Median) : '—');
+    set('edu-pl-bottom', plp.Bottom ? fmtUsd(plp.Bottom) : '—');
+    set('footer-year', DATA.currentYear);
+  }
+  function populateDynamicUI() { populateYearDropdown(); populateCompareTable(); populateStaticText(); }
+
+  // ---------- runtime data: live True Market Mean via /api/data (with fallback) ----------
+  function fetchJson(url, ms) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var t = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 5000) : null;
+    return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
+      if (t) clearTimeout(t);
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }, function (e) { if (t) clearTimeout(t); throw e; });
+  }
+  function applyVolatile() { DATA = buildData(); populateDynamicUI(); runCalculation(); }
+  function refreshData() {
+    fetchJson('/api/data', 5000).then(function (d) {
+      if (d && typeof d.trueMarketMean === 'number' && d.trueMarketMean > 0) { vol.tmm = d.trueMarketMean; applyVolatile(); }
+    }).catch(function () {});
   }
 
   // ---------- wire up ----------
@@ -491,19 +571,16 @@
       localStorage.setItem('bfc-theme', next); applyTheme(next);
     });
 
-    // initial theme
+    // initial theme + dynamic UI, then state from URL (or defaults), then calculate
     applyTheme(localStorage.getItem('bfc-theme') || 'dark');
-    // initial state from URL (or defaults) then calculate
+    populateDynamicUI();           // build year dropdown, compare table, education text
     applyUrlParams();
-    runCalculation();
+    runCalculation();              // instant first render with baked/fallback data — no spinner
 
-    // In a downloaded offline copy, re-downloading can't work (assets are inlined,
-    // not fetchable) — hide Offline and skip the server ping to avoid a stuck toast.
     if (isOfflineCopy()) {
-      var db = $('downloadBtn'); if (db) db.style.display = 'none';
-    } else if (!sessionStorage.getItem('visited')) {
-      fetch('/increment-visit-count', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
-        .then(function (r) { if (r.ok) sessionStorage.setItem('visited', 'true'); }).catch(function () {});
+      var db = $('downloadBtn'); if (db) db.style.display = 'none';   // offline copy can't re-fetch
+    } else {
+      refreshData();              // pull the live True Market Mean on demand, then re-render
     }
   }
 
