@@ -1,40 +1,33 @@
-# Bitcoin FIRE Calculator — Review & Enhancement (2026-06-01)
+# Bitcoin FIRE Calculator — Redesign (Option A, client-side) — 2026-06-01
 
-Full review of the live app (bitcoincompounding.com) + verified improvements.
+Branch `redesign-option-a` (baseline preserved on `master`).
 
-## Batch 1 — Safe cleanup (no math change) ✅
-- [x] Deduplicate `scripts.js` (was ~50% copy-pasted; double-registered handlers)
-- [x] Remove dead `get_bitcoin_ema()` + delete `bitcoin_historical_prices.csv`
-- [x] Drop unused `pandas` from `requirements.txt`
-- [x] Pin Plotly `2.35.2` (was deprecated `plotly-latest` v1.58.5)
-- [x] Remove duplicate slim jQuery; match Bootstrap CSS/JS at 4.5.2
-- [x] Wrap top models table in `table-responsive` (mobile overflow)
+## Done & verified ✅
+- [x] **Git restore point**: `master` = working baseline; redesign on its own branch.
+- [x] **Client-side calculation** — ported app.py math to `static/js/calculator.js`.
+      Parity verified: 10 scenarios / ~2,760 cells **byte-identical** to Python (Node
+      `_parity_check.js`) + in-browser spot-check.
+- [x] **app.py** slimmed to a data provider (embeds `APP_DATA`); no server math/POST.
+      Plotly/pandas dropped from `requirements.txt`.
+- [x] **Option A layout**: header bar with aligned logo+title; sticky grouped input panel;
+      KPI cards; results table; secondary charts.
+- [x] **Model cards** Conservative/Balanced/Aggressive in 2 groups (CAGR 1/2/4, Power Law
+      5/6/7, default 6) + Advanced custom (fixed / range).
+- [x] **No horizontal scroll**: desktop wrapped-header table; **mobile stacked per-year cards**.
+- [x] **Tooltips** on every input and every results column.
+- [x] **Inflation column** + **depletion warning** (red rows + summary callout).
+- [x] **Compare all models** `<details>` (full 7×30) + **education accordion** ("why not
+      today's price", CAGR vs yearly returns, the two families).
+- [x] **Light/dark theme** toggle (persisted; charts re-theme).
+- [x] **Shareable URL** (prefill + auto-calc) + **Privacy badge** + **Offline download**
+      (self-contained HTML, all assets inlined, verified).
+- [x] Conditional fields (fixed %/$, custom withdrawal, advanced CAGR) verified.
+- [x] Console clean (0 errors/warnings) on desktop + mobile, light + dark.
 
-## Batch 2 — Backend hardening ✅
-- [x] `validate_inputs()` — empty/bad custom fields show an alert, not a 500
-- [x] Guard `get_latest_true_market_mean()` returning None
-- [x] `debug` is opt-in via `FLASK_DEBUG=1`
+## Verification harness (gitignored)
+- `_parity_gen.py` (run vs OLD server code) -> `_parity_expected.json` + `_parity_appdata.json`
+- `_parity_check.js` (Node) -> `ALL SCENARIOS MATCH`
 
-## Batch 3 — UX features ✅
-- [x] Plain-language summary card above results
-- [x] Depletion-year detection + red row highlighting + warning
-- [x] Optional inflation adjustment (Today's $ column + real-dollar summary)
-
-## Verification
-- Locked a 4-scenario output hash via Flask test client BEFORE changes; all four
-  hashes IDENTICAL after every batch (math provably unchanged).
-- 7 formerly-crashing inputs now return 200 + friendly errors.
-- Visual confirmation via playwright on a local server: summary card, inflation
-  column, and depletion highlighting all render; browser console now 0 errors
-  (was: deprecated-Plotly warning).
-- `python -m py_compile app.py` clean.
-
-## Deliverables
-- New `CLAUDE.md` documenting the app, model math, data-update procedure, and
-  conventions.
-- Screenshots in `.playwright-cli/screenshots/`.
-
-## Still open (not done)
-- Currency selection (USD only), shareable result URLs.
-- Live data fetch for Power Law prices / True Market Mean (currently manual CSV).
-- Committed automated tests (pytest locking model-output hashes).
+## Still open / ideas (not done)
+- Inline favicon as base64 so the offline copy shows the logo (cosmetic).
+- Optional: localize currency; pre-pick model tier descriptions in cards.

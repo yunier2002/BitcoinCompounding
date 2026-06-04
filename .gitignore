@@ -18,6 +18,7 @@ env/
 # Temp test & parity harness files (regenerated as needed)
 _parity_*.py
 _parity_*.json
+_parity_*.js
 _baseline_test.py
 _harden_test.py
 _feat_test.py
