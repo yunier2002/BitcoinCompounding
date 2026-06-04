@@ -124,6 +124,22 @@ a:hover { color: var(--accent-hover); }
 .privacy-pop ul { margin: 8px 0 0; padding-left: 18px; }
 .privacy-pop li { margin-bottom: 6px; color: var(--muted); }
 
+/* ===== Cross-promo bar (link to sister app) ===== */
+.cross-promo {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 9px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  font-size: 0.8rem; color: var(--muted); text-align: center; flex-wrap: wrap;
+  transition: color var(--transition);
+}
+.cross-promo:hover { color: var(--text); }
+.cross-promo .xp-tag {
+  font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--accent-ink); background: var(--accent); padding: 2px 9px; border-radius: 999px; flex-shrink: 0;
+}
+.cross-promo .xp-text strong { color: var(--text); transition: color var(--transition); }
+.cross-promo:hover .xp-text strong { color: var(--accent); }
+.cross-promo .xp-arrow { color: var(--accent); font-weight: 700; }
+
 /* ===== Layout ===== */
 .layout {
   display: grid;
